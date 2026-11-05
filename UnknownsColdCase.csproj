@@ -26,6 +26,9 @@
              private: an asset repository of a private repo cannot be downloaded anonymously. Explicit LogicalName so the
              lookup never depends on the root-namespace default (WinterCostumes.Res). -->
         <EmbeddedResource Include="Resources\hats\*.png" LogicalName="UnknownsColdCase.Resources.hats.%(Filename)%(Extension)" />
+        <!-- Winter maps (tools/gen_winter_map.py): map.json, floor tiles, prop atlas, minimap, button and icon per map. -->
+        <EmbeddedResource Include="Resources\maps\glacier\*" LogicalName="UnknownsColdCase.Resources.maps.glacier.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="Resources\maps\krampusmarket\*" LogicalName="UnknownsColdCase.Resources.maps.krampusmarket.%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- DLL locations: default to the local builds, overridable via -p:TheOtherRolesDll=... / -p:UnknownsCollectionDll=... -->
