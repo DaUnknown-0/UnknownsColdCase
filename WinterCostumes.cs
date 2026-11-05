@@ -1349,9 +1349,11 @@ namespace UnknownsColdCase {
         // Nothing here runs without the environment variable; no config entry, nothing to forget on.
 
         // "1" = every costume (calibration, standing, walking, kill scenes), "costumes:<key>,<key>" = only these,
-        // "map" = only start the freeplay and stay 60 s (Atlas' ForceMap + MapShot photograph a winter map meanwhile).
+        // "map" = only start the freeplay and stay 60 s (Atlas' ForceMap + MapShot photograph a winter map meanwhile),
+        // "walk:x,y;x,y;..." = a walk through any Atlas map: the player is put on each spot in turn and photographed.
         private static readonly string DiagMode = Environment.GetEnvironmentVariable("UC_COLDCASE_DIAG") ?? "";
-        private static readonly bool DiagOn = DiagMode == "1" || DiagMode == "map" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal);
+        private static readonly bool DiagOn = DiagMode == "1" || DiagMode == "map" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal)
+                                             || DiagMode.StartsWith("walk:", StringComparison.Ordinal);
         private static bool diagHideHat;
         private static string diagRectTag;
         private static float diagWalk;
@@ -1472,6 +1474,26 @@ namespace UnknownsColdCase {
             var steps = new List<(float, Action)>();
             void Add(float wait, Action act) => steps.Add((wait, act));
             var worn = Costumes.Where(c => c.HatId != null).ToList();
+            if (DiagMode.StartsWith("walk:", StringComparison.Ordinal)) {
+                var spots = new List<Vector2>();
+                foreach (var part in DiagMode.Substring(5).Split(';', StringSplitOptions.RemoveEmptyEntries)) {
+                    var xy = part.Split(',');
+                    if (xy.Length == 2 && float.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+                        && float.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                        spots.Add(new Vector2(x, y));
+                }
+                Add(4f, () => ColdCasePlugin.Logger?.LogInfo($"[ColdCase] diag walk: {spots.Count} spot(s)"));
+                for (int i = 0; i < spots.Count; i++) {
+                    var spot = spots[i];
+                    string tag = $"walk_{i:00}";
+                    Add(0.2f, () => { try { if (Minigame.Instance != null) Minigame.Instance.Close(); lp.NetTransform.SnapTo(spot); } catch { } });
+                    Add(1.6f, () => DiagShot(tag));
+                }
+                Add(1.0f, () => ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag: all done"));
+                Add(0f, () => Application.Quit());
+                diagSteps = steps;
+                return;
+            }
             if (DiagMode == "map") {
                 Add(60f, () => ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag map: 60 s over"));
                 Add(1.0f, () => ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag: all done"));
