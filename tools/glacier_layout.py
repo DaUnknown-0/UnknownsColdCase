@@ -1,0 +1,204 @@
+# Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
+# Licensed under GPL-3.0-or-later. See LICENSE for details.
+#
+# glacier_layout.py - Glacier Lodge: Grundriss der Graybox (Fassung 2 aus dem Winterkarten-Artefakt, abgenommen 05.11.2026).
+#
+# Berghang in drei Terrassen: unten Tal mit Gondel-Talstation, Bergwacht, Skiverleih, Eisbahn und Schneekanonenhof, in der
+# Mitte die grosse Huette mit Bar, Sauna, Pistenwacht, Liftwarte und Generator, oben Lawinenplattform, Wetterstation und
+# Bergstation. Serpentine und Piste verbinden Tal und Huette, ein Weg fuehrt nach oben.
+#
+# Alle Masse stehen hier wie im Artefakt (SVG: x nach rechts, y nach UNTEN, Karte 44 x 30 m) und werden beim Laden in
+# Weltmeter umgerechnet (x Osten, y Norden, Mitte 0/0). Abweichungen vom Artefakt (fuer die Begehbarkeit):
+#   - Bergwacht unten und Skiverleih oben je 0,3/0,5 m kleiner, damit der Gang dazwischen 1,5 m breit ist.
+#   - Verbindungsweg vom Gipfelweg zur Lawinenplattform (sonst nur ueber die Piste erreichbar).
+#   - Bergstation von Westen betreten (der Weg des Artefakts lief durch ihre Suedwand, darunter liegen Bar und
+#     Liftwarte zu dicht).
+#   - Liftwarte und Generator innen verbunden, Westtuer des Generators entfaellt (fuehrte ins Leere).
+#   - Tueren nur an Raeumen mit Tuersystem der Skeld; Pistenwacht, Talstation, Wetter- und Bergstation haben Durchgaenge.
+
+import math
+
+KEY = "glacier"
+DISPLAY_NAME = "Glacier Lodge"
+ICON_TEXT = "GL"
+WALL = 0.5
+CORNER = 1.2
+BOUNDS = (-22.0, -15.0, 22.0, 15.0)
+
+
+def W(x, y):
+    """Artefakt (SVG) -> Welt."""
+    return (round(x - 22.0, 3), round(15.0 - y, 3))
+
+
+def R(x, y, w, h):
+    """SVG-Rechteck (x, y, Breite, Hoehe) -> Welt (x0, y0, x1, y1)."""
+    return (round(x - 22.0, 3), round(15.0 - (y + h), 3), round(x + w - 22.0, 3), round(15.0 - y, 3))
+
+
+def op(side, s, kind="gap", half=1.25, to=None):
+    """Oeffnung auf einer Seite: s ist die SVG-Koordinate entlang der Wand (N/S: x, O/W: y); to = explizites Ende."""
+    if side in "NS":
+        a, b = (s - 22.0 - half, s - 22.0 + half) if to is None else (s - 22.0, to - 22.0)
+    else:
+        a, b = (15.0 - s - half, 15.0 - s + half) if to is None else (15.0 - to, 15.0 - s)
+    return (side, round(min(a, b), 3), round(max(a, b), 3), kind)
+
+
+def path(w, pts):
+    return (w, [W(*p) for p in pts])
+
+
+def bezier(p0, c1, c2, p1, n=14):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        u = 1 - t
+        out.append((u ** 3 * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t ** 3 * p1[0],
+                    u ** 3 * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t ** 3 * p1[1]))
+    return out
+
+
+# key, Name, System, Innenraum, Oeffnungen (Seite, von, bis, "door"|"gap")
+BUILDINGS = [
+    ("weather", "Weather Station", "Comms", R(27, 1, 7, 6), [op("S", 30)]),
+    ("summit", "Summit Station", "Nav", R(35, 1, 8, 8), [op("W", 6.6, to=8.8)]),
+    ("patrol", "Ski Patrol HQ", "Admin", R(8, 10.5, 6, 5), [op("S", 11)]),
+    ("lodge", "Lodge Hall", "Cafeteria", R(15, 10.5, 12, 9),
+     [op("W", 16.0, "door"), op("E", 13, "door"), op("E", 18), op("S", 21, "door"), op("N", 24, "door")]),
+    ("bar", "Apres Bar", "UpperEngine", R(28, 10.5, 7, 5), [op("W", 13), op("E", 13, "door")]),
+    ("sauna", "Sauna", "LowerEngine", R(28, 16.5, 5, 3.5), [op("W", 18, "door")]),
+    ("booth", "Lift Control", "Security", R(36.5, 10.5, 6.5, 4.5), [op("W", 13, "door"), op("S", 39.75)]),
+    ("generator", "Generator Hut", "Electrical", R(36.5, 15.5, 6.5, 4), [op("N", 39.75), op("S", 39.5, "door")]),
+    ("valley", "Valley Station", "Reactor", R(1, 21.5, 9, 7.5), [op("N", 3.4, to=7.2), op("E", 25.65)]),
+    ("rescue", "Mountain Rescue", "MedBay", R(11, 21.5, 6, 2.9), [op("S", 14, "door")]),
+    ("rental", "Ski Rental", "Storage", R(11, 26.9, 6, 2.7), [op("N", 14, "door")]),
+]
+
+# offene Flaechen: key, Name, System, Form
+CLEARINGS = [
+    ("avalanche", "Avalanche Pad", "LifeSupp", ("rect",) + R(18.5, 1, 7.5, 6)),
+    ("rink", "Ice Rink", "Shields", ("rect",) + R(18, 21.5, 9, 7.5)),
+    ("snowyard", "Snow Cannon Yard", "Weapons", ("rect",) + R(28, 22, 9.5, 7)),
+]
+ICE = [("rink", CLEARINGS[1][3])]
+
+_PISTE = bezier((21, 6.5), (17, 8.4), (12, 9.4), (7.5, 9.2))[:-1] + \
+    bezier((7.5, 9.2), (3.0, 9.0), (2.2, 11.5), (2.4, 15))[:-1] + \
+    bezier((2.4, 15), (2.6, 18.5), (3.4, 19.5), (4.4, 21.5))
+
+PATHS = [
+    path(2.2, [(6, 21.5), (6, 19.6), (3.6, 17.4), (9.8, 16.6), (15, 16.6)]),   # Serpentine Tal -> Huette
+    path(1.8, [(10, 25.65), (18, 25.65)]),                                    # Talstation -> Gang -> Eisbahn
+    path(2.0, [(21, 19.5), (21, 21.5)]),                                      # Huette S -> Eisbahn
+    path(2.0, [(24, 10.5), (24, 8.6), (30, 8.6), (30, 7)]),                   # Huette N -> Wetterstation
+    path(2.0, [(24, 8.6), (24, 6.4)]),                                        # Abzweig Lawinenplattform
+    path(2.0, [(30, 8.6), (35.2, 8.6)]),                                      # -> Bergstation (Westeingang)
+    path(1.6, [(35, 13), (36.5, 13)]),                                        # Bar -> Liftwarte
+    path(1.8, [(39.5, 19.5), (39.5, 23.2), (37, 23.2)]),                      # Generator -> Schneekanonenhof
+    path(1.6, [(27, 25.5), (28, 25.5)]),                                      # Eisbahn -> Schneekanonenhof
+    path(2.0, _PISTE),                                                        # Piste durch die Felsen
+]
+
+ROCKS = [
+    ("poly", [W(*p) for p in [(0, 0), (17.4, 0), (17.4, 7.6), (13, 8.4), (7, 8), (0, 8.6)]]),
+    ("poly", [W(*p) for p in [(38.4, 24.4), (44, 21), (44, 30), (38.4, 30)]]),
+]
+
+
+def _line_quad(a, b, half):
+    (x0, y0), (x1, y1) = W(*a), W(*b)
+    dx, dy = x1 - x0, y1 - y0
+    n = math.hypot(dx, dy)
+    nx, ny = -dy / n * half, dx / n * half
+    return ("poly", [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)])
+
+
+# nur Optik: Gondelseil von der Tal- zur Bergstation
+DECO_AREAS = [("cable", _line_quad((5.5, 25), (39, 5), 0.07), (40, 46, 58))]
+
+SPAWN = W(21, 16.6)
+SPAWN_RADIUS = 1.8
+EMERGENCY = W(21, 15)                    # Alarmglocke am Kamin
+SURVEILLANCE = W(41.6, 11.4)             # Liftwarte
+ADMIN_TABLE = W(12.2, 13.0)              # Pistenplan in der Pistenwacht
+FREEPLAY = W(25.6, 18.6)
+FIXED = {
+    "Reactor/UpperHandConsole/0": W(2.4, 23.0),       # Runaway Gondola: Notbremse Talstation
+    "Reactor/LowerHandConsole/1": W(41.6, 2.4),       # Runaway Gondola: Notbremse Bergstation
+    "LifeSupp/NoOxyConsole/0": W(20.4, 2.8),          # Avalanche Warning: Lawinenkanone
+    "Admin/NoOxyConsole/1": W(28.6, 2.6),             # Avalanche Warning: Wetterstation
+    "Electrical/SwitchConsole/0": W(42.2, 17.6),      # Blackout: Sicherungskasten
+    "Comms/FixCommsConsole/0": W(42.2, 7.4),          # Frozen Antenna
+    "MedBay/MedScanner/0": W(16.2, 22.4),
+    "Admin/SwipeCardConsole/0": W(8.8, 27.8),         # Skipass entwerten an der Talstation (Artefakt)
+}
+VENTS = {
+    0: W(9.2, 11.6), 1: W(3, 27.5), 2: W(14, 23), 3: W(13.5, 28.4),
+    4: W(17, 18), 5: W(22.5, 27.5), 6: W(30.5, 18.4), 7: W(32, 26.5),
+    8: W(23.5, 4), 9: W(31, 3), 10: W(40.5, 4), 11: W(40, 12.5),
+}
+VENT_NETS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]
+VENT_BRIDGES = []
+CAMERAS = [W(9.5, 18.6), W(27.5, 8.6), W(20.4, 20.6), W(39.5, 21.5)]
+VIEW_SPOTS = [SPAWN, W(5.5, 25), W(39, 5), W(22.5, 25), W(11, 13)]
+
+# ------------------------------------------------------------------ Ausstattung (Graybox-Bloecke)
+PROPS = [
+    ("kamin", ("rect",) + R(20, 10.5, 2, 0.8), "opaque"),
+    ("tisch", ("rect",) + R(16.2, 12.6, 3, 0.8), "glass"),
+    ("tisch", ("rect",) + R(22.8, 12.6, 3, 0.8), "glass"),
+    ("theke", ("rect",) + R(29, 10.7, 5, 0.7), "glass"),
+    ("saunabank", ("rect",) + R(29.8, 19.2, 3, 0.6), "glass"),
+    ("seilrad", ("circle",) + W(5.5, 25) + (0.8,), "opaque"),
+    ("seilrad", ("circle",) + W(39, 5) + (0.8,), "opaque"),
+    ("kanone", ("circle",) + W(22.6, 3.4) + (0.6,), "opaque"),
+    ("schneekanone", ("circle",) + W(31, 24.6) + (0.45,), "glass"),
+    ("schneekanone", ("circle",) + W(35, 27.4) + (0.45,), "glass"),
+    ("skiregal", ("rect",) + R(11.2, 27.2, 0.6, 2.2), "glass"),
+    ("trage", ("rect",) + R(11.4, 21.8, 1.6, 0.6), "glass"),
+    ("windmesser", ("circle",) + W(33, 5.6) + (0.3,), "glass"),
+    ("diesel", ("rect",) + R(40.8, 16.0, 1.8, 1.0), "glass"),
+]
+PROP_COLORS = {
+    "kamin": (120, 70, 50), "tisch": (150, 112, 74), "theke": (130, 92, 60), "saunabank": (176, 140, 96),
+    "seilrad": (90, 96, 110), "kanone": (110, 116, 128), "schneekanone": (190, 196, 210), "skiregal": (170, 70, 60),
+    "trage": (200, 70, 70), "windmesser": (160, 170, 180), "diesel": (180, 150, 50),
+}
+FLAT_KINDS = ()
+
+COLORS = {
+    "void": (18, 26, 38), "rock": (82, 90, 104), "wall": (50, 56, 68), "snow": (226, 234, 242), "indoor": (168, 150, 128),
+    "grid": (150, 134, 114), "ice": (172, 212, 238), "door": (110, 150, 210), "label": (56, 68, 92),
+}
+
+SKELD_CONSOLES = {
+    "Cafeteria": ["Cafeteria/DataConsole/2", "Cafeteria/FixWiringConsole/4", "Cafeteria/GarbageConsole/2"],
+    "Admin": ["Admin/SwipeCardConsole/0", "Admin/UploadDataConsole/0", "Admin/FixWiringConsole/2"],
+    "Security": ["Security/DivertPowerConsole/1", "Security/FixWiringConsole/5"],
+    "Electrical": ["Electrical/CalibrateConsole/0", "Electrical/DivertPowerConsole/0",
+                   "Electrical/UploadDataConsole/0", "Electrical/FixWiringConsole/0"],
+    "Reactor": ["Reactor/StartReactorConsole/2", "Reactor/UnlockManifoldsConsole/2"],
+    "Weapons": ["Weapons/WeaponConsole/0", "Weapons/UploadDataConsole/1", "Weapons/DivertPowerConsole/1"],
+    "Nav": ["Nav/ChartCourseConsole/0", "Nav/StabilizeSteeringConsole/0", "Nav/UploadDataConsole/0",
+            "Nav/DivertPowerConsole/1", "Nav/FixWiringConsole/3"],
+    "Shields": ["Shields/ShieldConsole/0", "Shields/DivertPowerConsole/1"],
+    "Comms": ["Comms/UploadDataConsole/1", "Comms/DivertPowerConsole/1"],
+    "UpperEngine": ["UpperEngine/AlignEngineConsole/0", "UpperEngine/FuelEngineConsole/0",
+                    "UpperEngine/DivertPowerConsole/1"],
+    "LowerEngine": ["LowerEngine/AlignEngineConsole/1", "LowerEngine/FuelEngineConsole/0",
+                    "LowerEngine/DivertPowerConsole/1"],
+    "MedBay": ["MedBay/MedBayConsole/0"],
+    "Storage": ["Storage/gasCanConsole/0", "Storage/FixWiringConsole/1", "Storage/AirlockConsole/0"],
+    "LifeSupp": ["LifeSupp/CleanFilterConsole/0", "LifeSupp/GarbageConsole/0", "LifeSupp/DivertPowerConsole/1"],
+}
+
+TASK_NAMES = {
+    "FixWiring": "Splice the Lift Cables", "SwipeCard": "Validate the Ski Pass", "CalibrateDistributor": "Tune the Generator",
+    "ChartCourse": "Aim the Telescope", "CleanO2Filter": "Clear the Snow Grates", "DivertPower": "Route the Power",
+    "PrimeShields": "Smooth the Ice", "StabilizeSteering": "Steady the Gondola", "UnlockManifolds": "Release the Cable Brakes",
+    "UploadData": "Upload the Weather Data", "AlignEngineOutput": "Tap the Keg", "ClearAsteroids": "Aim the Snow Cannons",
+    "EmptyGarbage": "Take Out the Trash", "FuelEngines": "Stoke the Stove", "InspectSample": "Check the Snow Sample",
+    "StartReactor": "Restart the Lift", "SubmitScan": "See the Rescue Team",
+    "ResetReactor": "Runaway Gondola", "RestoreOxy": "Avalanche Warning", "FixLights": "Blackout", "FixComms": "Frozen Antenna",
+}

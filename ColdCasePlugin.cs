@@ -104,8 +104,17 @@ public class ColdCasePlugin : BasePlugin
         new Harmony(PluginGuid).PatchAll();
 
         try { HasAtlas = IL2CPPChainloader.Instance.Plugins.ContainsKey(AtlasGuid); } catch { }
+        if (HasAtlas)
+        {
+            try { RegisterMaps(); }
+            catch (System.Exception ex) { Logger.LogError($"[ColdCase] winter map registration failed: {ex}"); }
+        }
         Logger.LogInfo($"[ColdCase] {PluginName} {PluginVersion} loaded{(HasAtlas ? "" : " (Unknown's Atlas missing: no winter maps)")}.");
     }
+
+    // Separate method so the Atlas types are only resolved when Atlas is actually installed.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RegisterMaps() => WinterMaps.Register();
 }
 
 // Version line in the top-corner PingTracker readout, folded into the shared "Unknown's

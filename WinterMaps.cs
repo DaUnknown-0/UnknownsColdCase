@@ -1,0 +1,58 @@
+// Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
+// Licensed under GPL-3.0-or-later. See LICENSE for details.
+//
+// WinterMaps - die eigenen Winterkarten fuer Unknown's Atlas (2026-11-06, Graybox): Glacier Lodge und Krampus Market.
+//
+// Atlas-Dateiformat wie Ravenhollow in Unknown's Halloween: tools/gen_winter_map.py schreibt map.json und das Kartenpaket nach
+// Resources/maps/<key>, die csproj bettet sie als "UnknownsColdCase.Resources.maps.<key>.<datei>" ein, Atlas liest die Datei
+// (AtlasMapFile.Read). Ohne Atlas oder mit einem Atlas ohne Kartenformat melden sich die Karten nicht an.
+// Noch ohne Welt-Mechanik (Gondel, Eisbahn, Krampuslauf, eigene Sabotagen folgen); Grafik ist Graybox.
+
+using System.IO;
+using UnknownsAtlas;
+
+namespace UnknownsColdCase;
+
+internal static class WinterMaps
+{
+    // key (auch Ressourcen-Praefix), kurzer Name fuer die Knoepfe
+    private static readonly (string Key, string Label)[] Maps =
+    {
+        ("glacier", "Glacier Lodge"),
+        ("krampusmarket", "Krampus Market"),
+    };
+
+    internal static void Register()
+    {
+        if (typeof(AtlasMaps).Assembly.GetType("UnknownsAtlas.AtlasMapFile") == null)
+        {
+            ColdCasePlugin.Logger.LogWarning("[ColdCase/Maps] Unknown's Atlas is too old for map files - winter maps not registered");
+            return;
+        }
+        foreach (var (key, label) in Maps)
+        {
+            try { RegisterOne(key, label); }
+            catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] {label}: registration failed: {e}"); }
+        }
+    }
+
+    // Separate method: AtlasMapFile is only resolved once the check above has passed.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RegisterOne(string key, string label)
+    {
+        var asm = ColdCaseAssets.ResourceAssembly;
+        string ns = "UnknownsColdCase.Resources.maps." + key;
+        string json;
+        using (var s = asm.GetManifestResourceStream(ns + ".map.json"))
+        {
+            if (s == null) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] {label}: map.json not embedded"); return; }
+            using var r = new StreamReader(s);
+            json = r.ReadToEnd();
+        }
+        var probe = AtlasMapFile.Read(json, asm, ns);            // fails loud here, not at the first round
+        bool ok = AtlasMaps.Register(key, label, () => AtlasMapFile.Read(json, asm, ns), asm, ns,
+            button: $"button_{key}.png", icon: $"icon_{key}.png", contentVersion: ColdCasePlugin.PluginVersion);
+        ColdCasePlugin.Logger.LogInfo($"[ColdCase/Maps] {probe.DisplayName} {(ok ? "registered with" : "NOT registered with")} Unknown's Atlas " +
+                                      $"({probe.Rooms?.Length ?? 0} rooms, {probe.Consoles?.Count ?? 0} consoles)");
+    }
+}

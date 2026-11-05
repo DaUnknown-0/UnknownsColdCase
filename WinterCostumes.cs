@@ -1345,9 +1345,10 @@ namespace UnknownsColdCase {
         // costume artwork is calibrated against. Ends with "[ColdCase] diag: all done" and quits.
         // Nothing here runs without the environment variable; no config entry, nothing to forget on.
 
-        // "1" = every costume (calibration, standing, walking, kill scenes), "costumes:<key>,<key>" = only these.
+        // "1" = every costume (calibration, standing, walking, kill scenes), "costumes:<key>,<key>" = only these,
+        // "map" = only start the freeplay and stay 60 s (Atlas' ForceMap + MapShot photograph a winter map meanwhile).
         private static readonly string DiagMode = Environment.GetEnvironmentVariable("UC_COLDCASE_DIAG") ?? "";
-        private static readonly bool DiagOn = DiagMode == "1" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal);
+        private static readonly bool DiagOn = DiagMode == "1" || DiagMode == "map" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal);
         private static bool diagHideHat;
         private static string diagRectTag;
         private static float diagWalk;
@@ -1468,8 +1469,15 @@ namespace UnknownsColdCase {
             var steps = new List<(float, Action)>();
             void Add(float wait, Action act) => steps.Add((wait, act));
             var worn = Costumes.Where(c => c.HatId != null).ToList();
+            if (DiagMode == "map") {
+                Add(60f, () => ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag map: 60 s over"));
+                Add(1.0f, () => ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag: all done"));
+                Add(0f, () => Application.Quit());
+                diagSteps = steps;
+                return;
+            }
             if (DiagMode.StartsWith("costumes:", StringComparison.Ordinal)) {
-                // UC_HALLOWEEN_DIAG=costumes:vampire,medusa - only these costumes: standing, walking right and left,
+                // UC_COLDCASE_DIAG=costumes:snowman,yeti - only these costumes: standing, walking right and left,
                 // then each kill scene with shots through to the end (and after it, to see whether the last frame holds)
                 var keys = DiagMode.Substring("costumes:".Length).Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).ToList();
                 var pick = Costumes.Where(c => c.HatId != null && keys.Contains(c.Key)).ToList();
