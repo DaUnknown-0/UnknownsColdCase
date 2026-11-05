@@ -1,0 +1,86 @@
+name: Build & Release
+
+# Pushe einen Tag wie "v1.0.0" (stable) oder "v1.0.0.3" (Testversion), um automatisch zu bauen und
+# ein Release mit der UnknownsColdCase.dll als Asset zu erstellen. Gebaut wird gegen TOR, Unknown's Atlas und
+# das neueste Release von Unknown's Collection (beide nur als Referenz, nicht im Asset).
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+# TOR-Version, gegen die gebaut wird. Muss zur genutzten API passen.
+env:
+  TOR_VERSION: '4.8.0'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 6
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+
+      - name: Version aus Tag ermitteln
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          # vX.Y.Z (stable) oder vX.Y.Z.W (Testversion, W = Testversionsnummer).
+          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::Tag '$GITHUB_REF_NAME' ist keine gueltige Version (erwartet vX.Y.Z oder vX.Y.Z.W)."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Version in Quellen auf Tag setzen
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          sed -i -E "s/(PluginVersion = \")[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(\")/\1${VERSION}\3/" ColdCasePlugin.cs
+          sed -i -E "s|(<Version>)[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(</Version>)|\1${VERSION}\3|" UnknownsColdCase.csproj
+          echo "Gesetzt auf:"; grep PluginVersion ColdCasePlugin.cs
+
+      - name: Referenz-DLLs laden (TOR + Unknown's Collection)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TOR="$RUNNER_TEMP/TheOtherRoles.dll"
+          URL="https://github.com/TheOtherRolesAU/TheOtherRoles/releases/download/v${TOR_VERSION}/TheOtherRoles.dll"
+          echo "Lade $URL"
+          curl -fL --retry 3 -o "$TOR" "$URL"
+          echo "TOR_DLL=$TOR" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/uc"
+          # Neuestes UC-Release INKLUSIVE Testversionen: die Rolle nutzt UC-API, die das letzte stabile
+          # Release noch nicht hat (z. B. UCPromotion.IsLover).
+          UC_TAG=$(gh release list --repo DaUnknown-0/UnknownsCollection --limit 1 --json tagName -q '.[0].tagName')
+          echo "Unknown's Collection: $UC_TAG"
+          gh release download "$UC_TAG" --repo DaUnknown-0/UnknownsCollection --pattern UnknownsCollection.dll --dir "$RUNNER_TEMP/uc"
+          echo "UC_DLL=$RUNNER_TEMP/uc/UnknownsCollection.dll" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/atlas"
+          # Die Winterkarten nutzen die oeffentliche Karten-API von Unknown's Atlas (AtlasMaps.Register),
+          # ebenfalls aus dem neuesten Release inklusive Testversionen.
+          ATLAS_TAG=$(gh release list --repo DaUnknown-0/UnknownsAtlas --limit 1 --json tagName -q '.[0].tagName')
+          echo "Unknown's Atlas: $ATLAS_TAG"
+          gh release download "$ATLAS_TAG" --repo DaUnknown-0/UnknownsAtlas --pattern UnknownsAtlas.dll --dir "$RUNNER_TEMP/atlas"
+          echo "ATLAS_DLL=$RUNNER_TEMP/atlas/UnknownsAtlas.dll" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build -c Release -p:TheOtherRolesDll="$TOR_DLL" -p:UnknownsCollectionDll="$UC_DLL" -p:UnknownsAtlasDll="$ATLAS_DLL"
+
+      - name: Release erstellen + DLL anhaengen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DLL="bin/Release/net6.0/UnknownsColdCase.dll"
+          # 4-stellige Tags (vX.Y.Z.W) sind Testversionen -> als GitHub-Prerelease markieren, damit
+          # "latest" auf dem stabilen vX.Y.Z bleibt.
+          PRERELEASE=""
+          if echo "${GITHUB_REF_NAME#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then PRERELEASE="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" "$DLL" \
+            --title "$GITHUB_REF_NAME" --generate-notes $PRERELEASE \
+          || gh release upload "$GITHUB_REF_NAME" "$DLL" --clobber

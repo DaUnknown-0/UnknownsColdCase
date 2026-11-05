@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net6.0</TargetFramework>
+        <Version>0.1.0</Version>
+        <Description>Unknown's Cold Case - winter add-on for Unknown's Collection: winter costume hats with idle/walk animation and winter maps for Unknown's Atlas. Built for AU 2024.11.26 / BepInEx 6.0.0-be.697 / Reactor 2.3.1.</Description>
+        <Authors>DaUnknown-0</Authors>
+        <LangVersion>latest</LangVersion>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <PlatformTarget>AnyCPU</PlatformTarget>
+        <Platforms>AnyCPU</Platforms>
+        <AssemblyName>UnknownsColdCase</AssemblyName>
+        <RootNamespace>UnknownsColdCase</RootNamespace>
+        <DebugType>none</DebugType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Same stack as UnknownsCollection and UnknownsHalloween (the proven combination for this game install). -->
+        <PackageReference Include="AmongUs.GameLibs.Steam" Version="2024.10.29" />
+        <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="2.1.0-rc.1" />
+        <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.697" />
+        <PackageReference Include="Reactor" Version="2.3.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Costume frames (hw_<key>_N.png, hw_<key>_walk_N.png, _acc_, _back, _climb, _main). Embedded while the mod is
+             private: an asset repository of a private repo cannot be downloaded anonymously. Explicit LogicalName so the
+             lookup never depends on the root-namespace default (WinterCostumes.Res). -->
+        <EmbeddedResource Include="Resources\hats\*.png" LogicalName="UnknownsColdCase.Resources.hats.%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- DLL locations: default to the local builds, overridable via -p:TheOtherRolesDll=... / -p:UnknownsCollectionDll=... -->
+    <PropertyGroup>
+        <TheOtherRolesDll Condition="'$(TheOtherRolesDll)' == ''">..\TheOtherRoles-main\TheOtherRoles-main\TheOtherRoles\bin\Debug\net6.0\TheOtherRoles.dll</TheOtherRolesDll>
+        <UnknownsCollectionDll Condition="'$(UnknownsCollectionDll)' == ''">..\UnknownsCollection\bin\Debug\net6.0\UnknownsCollection.dll</UnknownsCollectionDll>
+        <UnknownsAtlasDll Condition="'$(UnknownsAtlasDll)' == ''">..\UnknownsAtlas\bin\Release\net6.0\UnknownsAtlas.dll</UnknownsAtlasDll>
+    </PropertyGroup>
+
+    <!-- Soft dependency: Unknown's Atlas (public AtlasMaps API) for the winter maps. Only the map files touch it. -->
+    <ItemGroup>
+        <Reference Include="UnknownsAtlas">
+            <HintPath>$(UnknownsAtlasDll)</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <!-- Hard dependencies: TOR (CustomOption, CustomHats, Helpers, ...) and Unknown's Collection (UCRpc, UCFx, UCHats, ...). -->
+    <ItemGroup>
+        <Reference Include="TheOtherRoles">
+            <HintPath>$(TheOtherRolesDll)</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnknownsCollection">
+            <HintPath>$(UnknownsCollectionDll)</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <Target Name="CopyCustomContent" AfterTargets="Build" Condition="Exists('$(AmongUsLatest)/BepInEx/plugins/')">
+        <Message Text="Copying UnknownsColdCase to BepInEx plugins" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AmongUsLatest)/BepInEx/plugins/" />
+    </Target>
+</Project>

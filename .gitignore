@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+*.dll
+packages.lock.json
+__pycache__/
+# Vorschau- und Arbeitsbilder der Generatoren
+tools/_*/
+tools/_*.png
