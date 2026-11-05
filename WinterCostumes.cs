@@ -103,11 +103,14 @@ namespace UnknownsColdCase {
         private static Costume[] Costumes = {
             // 2026-11-06 (User 05.11.: "Die Skins, die du vorgeschlagen hast, alle einbauen", Winter in Cold Case, drawn by GPT,
             // first only standing and walking). Accent = the wearer's colour on scarf, sweater pattern and the like.
-            new Costume { Key = "krampus", KillKey = null, Name = "Winter Krampus", HasLegs = false, HasAccent = true },
+            // 2026-11-06 (User: "Skin genau auf der Laufanimation malen, continuous motion"): GPT paints each costume on the
+            // game's own 12 run frames and the standing pose (villa_qwen/run_template.py, costume_set.py), so walk frame k sits
+            // exactly on run frame k. The image is the whole figure, the crewmate underneath is hidden (HidesBody).
+            new Costume { Key = "krampus", KillKey = null, Name = "Winter Krampus", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "snowman", KillKey = null, Name = "Winter Snowman", HasLegs = false, HasAccent = true, HidesBody = true },
-            new Costume { Key = "gingerbread", KillKey = null, Name = "Winter Gingerbread", HasLegs = false, HasAccent = true },
+            new Costume { Key = "gingerbread", KillKey = null, Name = "Winter Gingerbread", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "yeti", KillKey = null, Name = "Winter Yeti", HasLegs = false, HasAccent = true, HidesBody = true },
-            new Costume { Key = "xmassweater", KillKey = null, Name = "Winter Christmas Sweater", HasLegs = false, HasAccent = true },
+            new Costume { Key = "xmassweater", KillKey = null, Name = "Winter Christmas Sweater", HasLegs = false, HasAccent = true, HidesBody = true },
         };
 
         // ==================== host options (2026-10-07) ====================
