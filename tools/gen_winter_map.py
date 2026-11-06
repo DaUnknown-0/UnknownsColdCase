@@ -10,8 +10,9 @@
 #   --fast                                          Boden mit 24 px/m (Probelauf)
 #
 # Kopie von Unknown's Halloweens gen_graveyard.py (Stand 05.11.2026), erweitert um Polygon-, Kreis- und Ringflaechen,
-# Wege mit eigener Breite, Felsen (nur Optik) und einen Graybox-Boden mit Raumnamen. Grafikmodule gibt es noch keine:
-# Objekte sind graue Bloecke, Konsolen bleiben die der Skeld.
+# Wege mit eigener Breite und Felsen (nur Optik). Grafik (seit 06.11. "komplettes Design"): winter_floor.py (Boden, Waende,
+# Licht), winter_art.py (Objekte und Konsolen aus den GPT-Boegen), winter_mats.py (Materialien). Eine Karte ohne L.ART bleibt
+# Graybox (Boden mit Raumnamen, graue Bloecke, Konsolen der Skeld).
 
 import importlib
 import json
@@ -30,10 +31,13 @@ sys.path.insert(0, str(PROJECT.parent / "UnknownsAtlas" / "tools"))
 sys.path.insert(0, str(HERE))
 import map_labels  # noqa: E402  (aus Atlas)
 import museum_art as A  # noqa: E402  (pack, shape_bounds)
+import hashlib  # noqa: E402
+from PIL import ImageFilter  # noqa: E402
 
 L = None
 KEY = OUT = PREVIEW = None
 FLOOR_PPM = 64            # Graybox: 64 px/m reicht, haelt die DLL klein
+ART_PPM = 112             # mit Grafik (Ravenhollow: 128; 112 haelt die DLL kleiner)
 PROP_PPM = 120
 BX0 = BY0 = BX1 = BY1 = 0.0
 
@@ -239,7 +243,12 @@ class Ctx:
 # ------------------------------------------------------------------ Boden (Graybox, winterlich eingefaerbt)
 
 def render_floor(ctx, ppm):
-    img = graybox_floor(ctx, ppm)
+    img = None
+    if getattr(L, "ART", None):
+        import winter_floor as WF
+        img = WF.render(ctx, ppm)
+    if img is None:
+        img = graybox_floor(ctx, ppm)
     OUT.mkdir(parents=True, exist_ok=True)
     PREVIEW.mkdir(exist_ok=True)
     img.save(PREVIEW / "preview_floor.jpg", quality=88)
@@ -255,7 +264,7 @@ def render_floor(ctx, ppm):
             x1 = ww if c == cols - 1 else x0 + tw
             y1 = hh if r == rows - 1 else y0 + th
             w4, h4 = (x1 - x0) // 4 * 4, (y1 - y0) // 4 * 4
-            img.crop((x0, y0, x0 + w4, y0 + h4)).save(OUT / f"{KEY}_floor_{i}.jpg", quality=88)
+            img.crop((x0, y0, x0 + w4, y0 + h4)).save(OUT / f"{KEY}_floor_{i}.jpg", quality=86)
             tiles.append((i, BX0 + x0 / ppm, BY1 - (y0 + h4) / ppm, w4, h4))
             i += 1
     print(f"floor {ww}x{hh} in {len(tiles)} tile(s)")
@@ -330,8 +339,14 @@ def render_props(ctx):
     if not L.PROPS:
         return []
     images, meta = [], []
+    WA = None
+    if getattr(L, "ART", None):
+        import winter_art as WA
     for i, (kind, shp, _mode) in enumerate(L.PROPS):
-        im, wx, wy, base = graybox_prop(kind, shp)
+        if WA is not None and WA.has(kind):
+            im, wx, wy, base = WA.draw(kind, shp, i, PROP_PPM, height=getattr(L, "PROP_HEIGHT", {}).get(i), flip=i in getattr(L, "PROP_FLIP", ()))
+        else:
+            im, wx, wy, base = graybox_prop(kind, shp)
         images.append((i, im))
         fx0, _, fx1, _ = A.shape_bounds(shp)
         meta.append((kind, wx, wy, base, fx0, fx1))
@@ -348,6 +363,40 @@ def render_props(ctx):
                     "worldX": round(wx, 4), "worldY": round(wy, 4), "baseY": round(base, 4),
                     "footX0": round(fx0, 4), "footX1": round(fx1, 4)})
     print(f"props {len(out)} in {len(atlases)} atlas(es)")
+    return out
+
+
+# ------------------------------------------------------------------ Konsolen, Vents, Tueren, Kameras
+
+def render_consoles(ctx, slots):
+    if not getattr(L, "ART", None):
+        return []
+    import winter_art as WA
+    sprites = WA.render_all(ctx, PROP_PPM, slots, L.ART)
+    names, by_content = {}, {}
+    for key in sorted(sprites):
+        img, ax, ay = sprites[key]
+        h = (img.size, round(ax, 2), round(ay, 2), hashlib.md5(img.tobytes()).hexdigest())
+        by_content.setdefault(h, []).append(key)
+    uniq = list(by_content.items())
+    images = []
+    for i, (h, keys) in enumerate(uniq):
+        img, ax, ay = sprites[keys[0]]
+        images.append((i, img))
+    atlases, placed = A.pack(images, max_w=2048, max_h=2048)
+    for old in OUT.glob(f"{KEY}_consoles_*.png"):
+        old.unlink()
+    for k, atlas in enumerate(atlases):
+        atlas.save(OUT / f"{KEY}_consoles_{k}.png", optimize=True)
+    out = []
+    for i, (h, keys) in enumerate(uniq):
+        page, x, y, w, hh = placed[i]
+        _img, ax, ay = sprites[keys[0]]
+        for key in keys:
+            out.append({"key": key, "atlas": page, "x": x, "y": atlases[page].height - y - hh, "w": w, "h": hh,
+                        "pivotX": round(ax / w, 4), "pivotY": round(ay / hh, 4)})
+    out.sort(key=lambda e: e["key"])
+    print(f"console sprites {len(out)} ({len(uniq)} unique) in {len(atlases)} atlas(es)")
     return out
 
 
@@ -378,6 +427,10 @@ def minimap(ctx):
 
 
 def button_and_icon():
+    if getattr(L, "ART", None):                                    # volle Grafik: Knopf und Symbol im Atlas-Stil
+        import winter_brand
+        winter_brand.render(str(OUT), KEY, L.ART)
+        return
     b = Image.new("RGBA", (1000, 250), (0, 0, 0, 0))
     d = ImageDraw.Draw(b)
     d.rounded_rectangle([10, 30, 990, 220], 40, fill=(16, 28, 44, 235), outline=(150, 210, 255), width=8)
@@ -421,6 +474,23 @@ def door_slots(doors):
     return vert, hori
 
 
+SKELD_DOORS = (7, 6)                     # senkrecht / waagerecht, so viele Tueren bringt die Skeld mit
+
+
+def park_doors(vert, hori):
+    """Ueberzaehlige Skeld-Tueren weit ausserhalb der Karte parken. Atlas laesst Tueren ohne Platz an ihrer Skeld-Stelle
+    stehen: offen als duenne Glasleisten mitten auf der Karte, bei Tuer-Sabotage als Sperre quer ueber einem Weg."""
+    group = (vert + hori)[0]["group"] if vert or hori else "Cafeteria"
+    out = []
+    for lst, n, tag in ((vert, SKELD_DOORS[0], "V"), (hori, SKELD_DOORS[1], "H")):
+        lst = list(lst)
+        for k in range(n - len(lst)):
+            lst.append({"label": f"parked-{tag}{k}", "x": round(BX1 + 40.0 + k * 4.0, 3), "y": round(BY1 + 40.0 + (4.0 if tag == "H" else 0.0), 3),
+                        "length": 1.0, "group": group, "seeThrough": False})
+        out.append(lst)
+    return out
+
+
 def split_holes(g):
     """map.json kennt nur Aussenringe: eine Flaeche mit Loch (Ringstrasse um den Platz) wird durch das Loch in zwei Haelften
     geteilt, sonst laege der Flur auch ueber dem Platz."""
@@ -436,7 +506,7 @@ def split_holes(g):
     return out
 
 
-def emit(ctx, tiles, ppm, props):
+def emit(ctx, tiles, ppm, props, console_sprites=None):
     walk, rms, consoles = ctx.walk, ctx.rooms, ctx.consoles
     full = box(BX0 - 5, BY0 - 5, BX1 + 5, BY1 + 5)
     solid = full.difference(walk)
@@ -449,7 +519,12 @@ def emit(ctx, tiles, ppm, props):
     edges = unary_union([LineString(r + [r[0]]) for r in rings_of(walk)])
     room_u = unary_union([g for _n, _s, g in rms.values()])
     halls = [g for g in split_holes(walk.difference(room_u).buffer(0)) if g.area > 1.0]
-    vert, hori = door_slots(ctx.doors)
+    street = []                                                   # Strassenring als Raum (sonst heissen Aufgaben dort "Weapons")
+    if getattr(L, "STREET_ROOM", None):
+        ring = unary_union([shape_geom(("ring",) + tuple(w[1:])) for w in getattr(L, "WALK_EXTRA", []) if w[0] == "ring"])
+        street = [h for h in halls if h.intersection(ring).area > 0.4 * h.area]
+        halls = [h for h in halls if h not in street]
+    vert, hori = park_doors(*door_slots(ctx.doors))
     buttons = {}
     for key, (name, sysname, g) in rms.items():
         if sysname in ("Cafeteria", "Storage", "UpperEngine", "LowerEngine", "Security", "MedBay",
@@ -466,10 +541,12 @@ def emit(ctx, tiles, ppm, props):
         "glass": [[v2(q) for q in list(p.exterior.coords)[:-1]] for p in glass],
         "hallways": [[v2(q) for q in list(h.exterior.coords)[:-1]] for h in halls],
         "rooms": [{"key": k, "name": n, "room": s_, "area": [v2(q) for q in list(g.exterior.coords)[:-1]]}
-                  for k, (n, s_, g) in rms.items()],
+                  for k, (n, s_, g) in rms.items()] +
+                 [{"key": f"street{i}", "name": L.STREET_ROOM[0], "room": L.STREET_ROOM[1], "area": [v2(q) for q in list(g.exterior.coords)[:-1]]}
+                  for i, g in enumerate(street)],
         "floorPixelsPerMeter": ppm,
         "floorTiles": [{"index": i, "x": round(wx, 4), "y": round(wy, 4), "w": w, "h": h} for i, wx, wy, w, h in tiles],
-        "propPixelsPerMeter": PROP_PPM, "props": props, "consoleSprites": [],
+        "propPixelsPerMeter": PROP_PPM, "props": props, "consoleSprites": console_sprites or [],
         "noFadeKinds": [],
         "consoles": {k: v2(p) for k, p in sorted(consoles.items())},
         "emergencyButton": v2(L.EMERGENCY), "surveillanceConsole": v2(L.SURVEILLANCE), "adminTable": v2(L.ADMIN_TABLE),
@@ -525,7 +602,7 @@ def main(argv):
     if not names:
         raise SystemExit("usage: gen_winter_map.py <glacier|krampusmarket> [--fast]")
     setup(names[0])
-    ppm = 24 if "--fast" in argv else FLOOR_PPM
+    ppm = 24 if "--fast" in argv else (ART_PPM if getattr(L, "ART", None) else FLOOR_PPM)
     walk, outdoor, shells, doors = build()
     rms = rooms(walk)
     obst = obstacles()
@@ -536,9 +613,11 @@ def main(argv):
     (PREVIEW / "consoles.json").write_text(json.dumps({k: list(v) for k, v in consoles.items()}, indent=1), encoding="utf-8")
     tiles = render_floor(ctx, ppm)
     props = render_props(ctx)
+    vert, hori = door_slots(doors)
+    cons = render_consoles(ctx, vert + hori)
     minimap(ctx)
     button_and_icon()
-    emit(ctx, tiles, ppm, props)
+    emit(ctx, tiles, ppm, props, cons)
     preview(ctx)
     if bad:
         print(f"!! {bad} reach problem(s)")

@@ -19,6 +19,7 @@
 import math
 
 KEY = "glacier"
+ART = "glacier"                         # Grafik: winter_floor/winter_art (sonniger Wintertag, User 06.11.)
 DISPLAY_NAME = "Glacier Lodge"
 ICON_TEXT = "GL"
 WALL = 0.5
@@ -114,8 +115,12 @@ def _line_quad(a, b, half):
     return ("poly", [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)])
 
 
-# nur Optik: Gondelseil von der Tal- zur Bergstation
-DECO_AREAS = [("cable", _line_quad((5.5, 25), (39, 5), 0.07), (40, 46, 58))]
+# nur Optik: Gondelseile von den Seilraedern der Tal- und Bergstation nach Norden (verlassen die Karte oben)
+CABLE = {"lines": [[W(5.5, 25.0), W(5.5, -1.0)], [W(39.0, 5.0), W(39.0, -1.0)]],
+         "pylons": [W(5.5, 16.0), W(5.5, 5.0)],
+         "cabins": [W(5.5, 12.1), W(5.5, 7.9)]}
+DECO_AREAS = [("cable", _line_quad((5.5, 25), (5.5, 0), 0.07), (40, 46, 58)),
+              ("cable", _line_quad((39, 5), (39, 0), 0.07), (40, 46, 58))]
 
 SPAWN = W(21, 16.6)
 SPAWN_RADIUS = 1.8
@@ -148,17 +153,35 @@ PROPS = [
     ("kamin", ("rect",) + R(20, 10.5, 2, 0.8), "opaque"),
     ("tisch", ("rect",) + R(16.2, 12.6, 3, 0.8), "glass"),
     ("tisch", ("rect",) + R(22.8, 12.6, 3, 0.8), "glass"),
-    ("theke", ("rect",) + R(29, 10.7, 5, 0.7), "glass"),
+    ("theke", ("rect",) + R(29.8, 11.0, 3.4, 0.6), "glass"),
     ("saunabank", ("rect",) + R(29.8, 19.2, 3, 0.6), "glass"),
     ("seilrad", ("circle",) + W(5.5, 25) + (0.8,), "opaque"),
     ("seilrad", ("circle",) + W(39, 5) + (0.8,), "opaque"),
     ("kanone", ("circle",) + W(22.6, 3.4) + (0.6,), "opaque"),
     ("schneekanone", ("circle",) + W(31, 24.6) + (0.45,), "glass"),
     ("schneekanone", ("circle",) + W(35, 27.4) + (0.45,), "glass"),
-    ("skiregal", ("rect",) + R(11.2, 27.2, 0.6, 2.2), "glass"),
+    ("skiregal", ("rect",) + R(11.6, 28.9, 2.6, 0.5), "glass"),
     ("trage", ("rect",) + R(11.4, 21.8, 1.6, 0.6), "glass"),
     ("windmesser", ("circle",) + W(33, 5.6) + (0.3,), "glass"),
     ("diesel", ("rect",) + R(40.8, 16.0, 1.8, 1.0), "glass"),
+    # Ausstattung seit dem Grafik-Durchgang 06.11. (Huette, Bar, Sauna, Rettung, Verleih, Stationen, Plaetze)
+    ("regal", ("rect",) + R(15.6, 10.6, 2.2, 0.5), "glass"),
+    ("sessel", ("rect",) + R(18.2, 11.6, 1.0, 0.7), "glass"),
+    ("sessel", ("rect",) + R(22.8, 11.6, 1.0, 0.7), "glass"),
+    ("tisch_rund", ("circle",) + W(17.2, 17.6) + (0.75,), "glass"),
+    ("tisch_rund", ("circle",) + W(32.6, 13.6) + (0.7,), "glass"),
+    ("saunaofen", ("rect",) + R(31.6, 16.8, 1.0, 0.7), "glass"),
+    ("erstehilfe", ("rect",) + R(13.6, 21.7, 1.2, 0.45), "glass"),
+    ("verleih", ("rect",) + R(14.6, 28.6, 1.8, 0.55), "glass"),
+    ("gondel", ("rect",) + R(38.3, 2.3, 1.4, 1.0), "glass"),            # haengt am Seil der Bergstation
+    ("schneemann", ("circle",) + W(25.0, 2.0) + (0.35,), "glass"),
+    ("schneemann", ("circle",) + W(36.4, 28.0) + (0.35,), "glass"),
+    ("bank", ("rect",) + R(19.0, 6.2, 1.6, 0.5), "glass"),
+    ("bank", ("rect",) + R(28.6, 22.6, 1.6, 0.5), "glass"),
+    ("wegweiser", ("circle",) + W(25.4, 9.6) + (0.15,), "deco"),
+    ("wegweiser", ("circle",) + W(4.6, 20.2) + (0.15,), "deco"),
+    ("tanne_klein", ("circle",) + W(26.2, 2.0) + (0.3,), "glass"),
+    ("tanne_klein", ("circle",) + W(18.9, 28.3) + (0.3,), "glass"),
 ]
 PROP_COLORS = {
     "kamin": (120, 70, 50), "tisch": (150, 112, 74), "theke": (130, 92, 60), "saunabank": (176, 140, 96),
