@@ -80,6 +80,7 @@ ICE = [("canal", _CANAL)]
 
 # Ringstrasse als eigene Flaeche (kein Raum: Flur), plus vier Durchgaenge durch die Buden auf den Diagonalen
 WALK_EXTRA = [("ring", 0.0, 0.0, RING_IN, RING_OUT)]
+STREET_ROOM = ("Ring Road", "Weapons")   # Ringstrasse samt Gassen als Raum der Waffen-Konsolen
 PATHS = [(2.0, [polar(4.2, d), polar(7.4, d)]) for d in (45, 135, 225, 315)] + [
     path(2.0, [(22, 7.4), (22, 4.6)]),                  # N  -> Rathaus
     path(2.0, [(27.6, 9.4), (31.0, 6.2)]),              # NO -> Uhrturm
@@ -126,24 +127,44 @@ VENT_BRIDGES = []
 CAMERAS = [W(11.4, 6.2), W(30.6, 7.0), W(14.2, 22.6), W(30.4, 22.9)]
 VIEW_SPOTS = [SPAWN, polar(8, 90), W(5, 12), W(38, 14), W(4, 22)]
 
+ART = "krampus"                          # volle Grafik (winter_floor/winter_art), sonst Graybox
+
+# zwoelf Buden im Budenring (Mitte r = 5,85), je drei zwischen zwei Durchgaengen
+_STALL_KINDS = ["bude_gluehwein", "bude_lebkuchen", "bude_spielzeug", "maronistand", "bude_lebkuchen", "bude_gluehwein",
+                "bude_spielzeug", "bude_lebkuchen", "maronistand", "bude_gluehwein", "bude_spielzeug", "bude_lebkuchen"]
+_STALLS = [(k, ("circle",) + polar(5.85, a) + (0.65,), "glass")
+           for k, a in zip(_STALL_KINDS, [q + d for q in (0, 90, 180, 270) for d in (-24, 0, 24)])]
+
 PROPS = [
     ("baum", ("circle", 0.0, 0.7, 0.55), "glass"),
     ("karussell", ("circle",) + W(24.9, 12.6) + (1.3,), "glass"),
+    ("krampus", ("circle", -2.9, 2.4, 0.5), "glass"),
+    ("brunnen", ("circle", -3.0, -2.6, 0.75), "glass"),
     ("kessel", ("circle",) + W(40.6, 15.8) + (0.5,), "glass"),
-    ("ofen", ("rect",) + R(0.9, 11.2, 1.2, 2.4), "opaque"),
+    ("wirtstisch", ("rect",) + R(35.0, 11.9, 1.8, 0.9), "glass"),
+    ("wirtstisch", ("rect",) + R(35.4, 16.9, 1.8, 0.9), "glass"),
+    ("faesser", ("rect",) + R(41.4, 11.0, 1.4, 0.7), "glass"),
+    ("ofen", ("rect",) + R(1.2, 8.9, 2.2, 0.9), "opaque"),
+    ("backtheke", ("rect",) + R(5.0, 8.9, 2.2, 0.7), "glass"),
     ("uhrwerk", ("circle",) + W(32.6, 4.2) + (0.6,), "opaque"),
     ("krippe", ("rect",) + R(4.0, 1.0, 2.4, 0.8), "glass"),
+    ("kirchenbank", ("rect",) + R(1.5, 5.2, 2.2, 0.7), "glass"),
+    ("kirchenbank", ("rect",) + R(5.6, 5.2, 2.2, 0.7), "glass"),
+    ("schreibpult", ("rect",) + R(15.0, 1.0, 1.6, 0.7), "glass"),
+    ("postschalter", ("rect",) + R(36.6, 1.0, 2.0, 0.7), "glass"),
     ("hobelbank", ("rect",) + R(33.8, 22.4, 1.8, 0.6), "glass"),
-    ("bahnsteig", ("rect",) + R(31.4, 28.4, 11.6, 0.6), "glass"),
-    ("schublade", ("rect",) + R(7.8, 24.8, 0.6, 2.4), "glass"),
-    ("hellebarde", ("circle",) + W(18.0, 26.2) + (0.2,), "glass"),
+    ("wartebank", ("rect",) + R(33.6, 27.0, 1.8, 0.6), "glass"),
+    ("schublade", ("rect",) + R(9.4, 24.8, 2.0, 0.5), "glass"),
+    ("hellebarde", ("rect",) + R(17.4, 25.9, 1.4, 0.4), "glass"),
+] + _STALLS + [
+    ("laterne", ("circle",) + polar(9.0, a) + (0.15,), "glass") for a in (22.5, 112.5, 202.5, 247.5, 337.5)
 ]
+PROP_FLIP = {i for i, p in enumerate(PROPS) if p[0].startswith("bude") and i % 2}
 PROP_COLORS = {
     "baum": (40, 110, 60), "karussell": (200, 90, 110), "kessel": (110, 80, 60), "ofen": (120, 70, 50),
-    "uhrwerk": (170, 150, 80), "krippe": (150, 112, 74), "hobelbank": (150, 112, 74), "bahnsteig": (120, 124, 132),
+    "uhrwerk": (170, 150, 80), "krippe": (150, 112, 74), "hobelbank": (150, 112, 74),
     "schublade": (130, 92, 60), "hellebarde": (150, 150, 160),
 }
-FLAT_KINDS = ("bahnsteig",)
 
 COLORS = {
     "void": (20, 22, 34), "rock": (82, 90, 104), "wall": (54, 50, 62), "snow": (222, 228, 238), "indoor": (172, 150, 124),
