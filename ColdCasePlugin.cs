@@ -100,6 +100,9 @@ public class ColdCasePlugin : BasePlugin
         // costumes added later without a mod update (extra/costumes.json in the asset repository)
         ColdCaseExtraCostumes.Start(assetHost);
 
+        // winter pets for Forgotten Fixes' pet tab (handed over through the AppDomain, no reference to that mod)
+        WinterPets.Publish();
+
         // PatchAll runs the HarmonyPrepare hook that sets the costumes up (WinterCostumes.KillHook.Prepare).
         new Harmony(PluginGuid).PatchAll();
 
