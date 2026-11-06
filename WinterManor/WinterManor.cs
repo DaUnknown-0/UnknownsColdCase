@@ -6,9 +6,11 @@
 // (WinterManorData.g.cs, kopiert von tools/winter_manor.py); Boden und Dinge im Freien sind eingeschneit (Resources/wmanor).
 // Welt-Mechanik: WinterManorWorld (Schneefall draussen, Atemwoelkchen, Frostrand bei der Kaelte-Sabotage).
 // Die Halloween-Mechaniken (Engel, Beschwoerung, Geheimgaenge, Dixi ...) gehoeren nicht dazu.
-// Noch offen: Weihnachtsdeko innen, eigenes Intro (Schneekugel, User 06.11.).
+// Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen). Noch offen: eigenes Intro
+// (Schneekugel, User 06.11.).
 
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnknownsAtlas;
 
@@ -55,9 +57,10 @@ internal static class WinterManor
             MinX = WinterManorData.MinX, MinY = WinterManorData.MinY, MaxX = WinterManorData.MaxX, MaxY = WinterManorData.MaxY,
             Walls = WinterManorData.Walls, ShadowWalls = WinterManorData.ShadowWalls,
             Opaque = WinterManorData.Opaque, OpaqueCastsShadow = WinterManorData.OpaqueCastsShadow,
-            Glass = WinterManorData.Glass, Rooms = WinterManorData.Rooms, Hallways = WinterManorData.Hallways,
+            // Weihnachtsdeko (tools/winter_xmas.py): eigener Atlas, Sperren am Fuss der grossen Stuecke
+            Glass = WinterManorData.Glass.Concat(WinterManorXmas.Glass).ToArray(), Rooms = WinterManorData.Rooms, Hallways = WinterManorData.Hallways,
             FloorPixelsPerMeter = WinterManorData.FloorPixelsPerMeter, FloorTiles = WinterManorData.FloorTiles,
-            PropPixelsPerMeter = WinterManorData.PropPixelsPerMeter, Props = WinterManorData.Props,
+            PropPixelsPerMeter = WinterManorData.PropPixelsPerMeter, Props = WinterManorData.Props.Concat(WinterManorXmas.Props).ToArray(),
             ConsoleSprites = WinterManorData.ConsoleSprites, Consoles = WinterManorData.Consoles,
             ForeignTasks = Borrowed,
             EmergencyButton = WinterManorData.EmergencyButton, SurveillanceConsole = WinterManorData.SurveillanceConsole,
