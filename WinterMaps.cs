@@ -1,7 +1,8 @@
 // Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
 // Licensed under GPL-3.0-or-later. See LICENSE for details.
 //
-// WinterMaps - die eigenen Winterkarten fuer Unknown's Atlas (2026-11-06, Graybox): Glacier Lodge und Krampus Market.
+// WinterMaps - die eigenen Winterkarten fuer Unknown's Atlas (2026-11-06): Glacier Lodge und Krampus Market (Graybox) und
+// Polaris Express als Heiligabend-Nachtfahrt (Daten der Atlas-Zugkarte, eigene Bilder, Welt PolarWinterWorld).
 //
 // Atlas-Dateiformat wie Ravenhollow in Unknown's Halloween: tools/gen_winter_map.py schreibt map.json und das Kartenpaket nach
 // Resources/maps/<key>, die csproj bettet sie als "UnknownsColdCase.Resources.maps.<key>.<datei>" ein, Atlas liest die Datei
@@ -20,6 +21,7 @@ internal static class WinterMaps
     {
         ("glacier", "Glacier Lodge"),
         ("krampusmarket", "Krampus Market"),
+        ("polarwinter", "Christmas Eve Express"),   // Polaris Express als Heiligabend-Nachtfahrt (tools/polar_winter.py)
     };
 
     internal static void Register()
@@ -29,6 +31,8 @@ internal static class WinterMaps
             ColdCasePlugin.Logger.LogWarning("[ColdCase/Maps] Unknown's Atlas is too old for map files - winter maps not registered");
             return;
         }
+        try { PolarWinterWorld.Register(); }
+        catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Maps] Christmas Eve world not registered: {e.Message}"); }
         foreach (var (key, label) in Maps)
         {
             try { RegisterOne(key, label); }
