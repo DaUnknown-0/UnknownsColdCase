@@ -34,6 +34,9 @@ internal static class WinterMaps
             try { RegisterOne(key, label); }
             catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] {label}: registration failed: {e}"); }
         }
+        // Hollowmere im Winter: C#-Kartendaten statt map.json (Kopie der grossen Hollowmere-Variante)
+        try { WinterManor.Register(); }
+        catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] Hollowmere Winter: registration failed: {e}"); }
     }
 
     // Separate method: AtlasMapFile is only resolved once the check above has passed.
