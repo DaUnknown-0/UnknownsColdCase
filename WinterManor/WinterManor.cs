@@ -6,8 +6,7 @@
 // (WinterManorData.g.cs, kopiert von tools/winter_manor.py); Boden und Dinge im Freien sind eingeschneit (Resources/wmanor).
 // Welt-Mechanik: WinterManorWorld (Schneefall draussen, Atemwoelkchen, Frostrand bei der Kaelte-Sabotage).
 // Die Halloween-Mechaniken (Engel, Beschwoerung, Geheimgaenge, Dixi ...) gehoeren nicht dazu.
-// Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen). Noch offen: eigenes Intro
-// (Schneekugel, User 06.11.).
+// Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen). Vorspann: WinterManorIntro.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -32,6 +31,7 @@ internal static class WinterManor
         bool ok = AtlasMaps.Register(Key, "Hollowmere Winter", Make, ColdCaseAssets.ResourceAssembly, Ns,
             button: "button_wmanor.png", icon: "icon_wmanor.png", contentVersion: ColdCasePlugin.PluginVersion);
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] {DisplayName} {(ok ? "registered with" : "NOT registered with")} Unknown's Atlas");
+        if (ok) WinterManorIntro.Register();
     }
 
     // wie Hollowmere: Aufgaben aus Airship am selben Platz (Reihenfolge nie umstellen, jeder Eintrag reserviert einen Task-Index)
