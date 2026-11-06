@@ -111,6 +111,12 @@ namespace UnknownsColdCase {
             new Costume { Key = "gingerbread", KillKey = null, Name = "Winter Gingerbread", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "yeti", KillKey = null, Name = "Winter Yeti", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "xmassweater", KillKey = null, Name = "Winter Christmas Sweater", HasLegs = false, HasAccent = true, HidesBody = true },
+            // 2026-11-06, second set (User picked Santa, Elf, Nutcracker, Snow Queen): same pipeline, gpt/costume_winter2. Accent =
+            // coat and hat, tunic and hat, uniform jacket, cape, plus the visible crewmate body.
+            new Costume { Key = "santa", KillKey = null, Name = "Winter Santa Claus", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "elf", KillKey = null, Name = "Winter Elf", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "nutcracker", KillKey = null, Name = "Winter Nutcracker", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "snowqueen", KillKey = null, Name = "Winter Snow Queen", HasLegs = false, HasAccent = true, HidesBody = true },
         };
 
         // ==================== host options (2026-10-07) ====================
