@@ -91,7 +91,11 @@ class Areas:
         self.rocks = unary_union([shape_geom(s) for s in getattr(L, "ROCKS", [])]) if getattr(L, "ROCKS", []) else Polygon()
         self.void = self.all.difference(self.walk).difference(self.shells).buffer(0)
         band = [shape_geom(d[1]) for d in getattr(L, "DECO_AREAS", []) if d[0] == "stalls"]
-        self.band = unary_union(band).intersection(self.void) if band else Polygon()
+        rows = [shape_geom(s) for s in getattr(L, "BLOCKERS", [])]
+        if band and rows:            # Budenring begehbar (08.11.): Pflaster mit Schnee nur unter den Budenreihen
+            self.band = unary_union(band).intersection(unary_union(rows).buffer(0.2)).buffer(0)
+        else:
+            self.band = unary_union(band).intersection(self.void) if band else Polygon()
         self.window_lights = []
         avoid = [Point(p).buffer(0.75) for p in list(ctx.consoles.values()) + list(L.VENTS.values()) + list(L.CAMERAS) +
                  [L.EMERGENCY, L.SURVEILLANCE, L.ADMIN_TABLE, L.FREEPLAY]]

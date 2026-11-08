@@ -12,6 +12,7 @@
 #
 #   python tools/winter_manor.py           alles
 #   python tools/winter_manor.py --preview nur die Vorschau tools/_wmanor/preview.jpg (verkleinerter Boden)
+#   python tools/winter_manor.py --fix-only nur COLLISION_FIXES auf die vorhandene WinterManorData.g.cs anwenden
 
 import math
 import random
@@ -44,6 +45,45 @@ SNOW = np.array([200, 210, 228], np.float32)
 
 def W(x, y):
     return (x - ORIGIN[0], ORIGIN[1] - y)
+
+
+# Kollision, die in der Winterfassung vom Hollowmere-Original abweicht (Kollisionspruefung 08.11.: Form gegen das heutige
+# GPT-Bild gemessen). Schluessel = Bounding-Box der Form in Weltmetern, Wert = ("x", neues x0, neues x1) streckt die Form
+# waagerecht, ("shift", dx, dy) verschiebt sie. Eine Form, die nicht (mehr) passt, meldet sich beim Lauf.
+COLLISION_FIXES = [
+    ((11.50, 12.95, 13.40, 13.55), ("x", 11.80, 13.10)),     # Kleiderstange (Box Room): Gestell 11,80 bis 13,10
+    ((14.45, -4.70, 16.15, -4.25), ("x", 14.00, 16.60)),     # Buecherregal (Study): GPT-Regal 13,97 bis 16,63
+    ((5.12, -11.80, 6.12, -11.30), ("shift", -0.25, 0.0)),   # Lichtstativ (Driveway, gespiegelt): Beine 4,91 bis 5,84
+]
+
+
+def fix_collision(cs):
+    vec = re.compile(r"new\((-?[0-9.]+)f, (-?[0-9.]+)f\)")
+    done = set()
+
+    def one(m):
+        pts = [(float(a), float(b)) for a, b in vec.findall(m.group(0))]
+        bb = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+        for i, (key, how) in enumerate(COLLISION_FIXES):
+            if i in done or any(abs(u - v) > 0.02 for u, v in zip(bb, key)):
+                continue
+            done.add(i)
+            if how[0] == "x":
+                k = (how[2] - how[1]) / (bb[2] - bb[0])
+                pts = [(how[1] + (x - bb[0]) * k, y) for x, y in pts]
+            else:
+                pts = [(x + how[1], y + how[2]) for x, y in pts]
+            return "new Vector2[] { " + ", ".join(f"new({x:.3f}f, {y:.3f}f)" for x, y in pts) + " }"
+        return m.group(0)
+
+    a = cs.index("Opaque =")
+    b = cs.index("};", cs.index("Glass ="))
+    body = re.sub(r"new Vector2\[\] \{[^}]*\}", one, cs[a:b])
+    for i, (key, _how) in enumerate(COLLISION_FIXES):
+        if i not in done:
+            print(f"WARN collision fix {key} found no shape (schon angewandt oder Original geaendert?)")
+    print(f"collision fixes: {len(done)}/{len(COLLISION_FIXES)}")
+    return cs[:a] + body + cs[b:]
 
 
 def indoor_geom():
@@ -198,6 +238,9 @@ def brand():
 # ------------------------------------------------------------------ Ablauf
 
 def main(argv):
+    if "--fix-only" in argv:
+        OUT_CS.write_text(fix_collision(OUT_CS.read_text(encoding="utf-8")), encoding="utf-8")
+        return
     text = SRC_CS.read_text(encoding="utf-8")
     ppm, pppm, tiles, props = parse(text)
     indoor = indoor_geom()
@@ -247,6 +290,7 @@ def main(argv):
                     "// AUTOMATISCH KOPIERT von tools/winter_manor.py aus Unknown's Halloween (Villa/VillaLarge.g.cs) - NICHT VON HAND AENDERN.")
     cs = cs.replace("namespace UnknownsHalloween;", "namespace UnknownsColdCase;")
     cs = cs.replace("internal static class VillaLarge", "internal static class WinterManorData")
+    cs = fix_collision(cs)
     OUT_CS.parent.mkdir(parents=True, exist_ok=True)
     OUT_CS.write_text(cs, encoding="utf-8")
     print(f"-> {OUT_CS.name}")
