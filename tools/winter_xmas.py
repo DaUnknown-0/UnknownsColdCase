@@ -36,12 +36,15 @@ KINDS = {
     "xmas_festtafel": (6, 1.25, 1.6), "xmas_schlitten": (7, 1.3, 1.6), "xmas_rentier_a": (8, 1.6, 0.8),
     "xmas_rentier_b": (9, 1.5, 0.8), "xmas_schneemann": (10, 1.8, 0.7), "xmas_holzkiste": (11, 0.95, 0.0),
 }
-# Platz: (Art, Mitte x, Standlinie y) in Weltmetern (Hausuebersicht mit Raster, Freeplay 06.11.)
+# Platz: (Art, Mitte x, Standlinie y) in Weltmetern (Hausuebersicht mit Raster, Freeplay 06.11.).
+# Kollisionspruefung 08.11.: Baum, Baeumchen und Nussknacker umgesetzt. Der Baum stand 0,47 m hinter der Daten-Konsole
+# (sie verlor ihre Grundflaeche, man lief ins Bild) und 0,4 m vor der Osttuer, das Baeumchen genau auf Vent 3 (wer dort
+# ausstieg, steckte im Glas fest), der Nussknacker 0,45 m vor der Westtuer.
 PLACES = [
-    ("xmas_baum", 4.9, 1.4),            # Eingangshalle, Ostseite
-    ("xmas_geschenke", 3.6, 0.5),       # davor
-    ("xmas_nussknacker", -5.2, 2.4),    # Eingangshalle, Westseite
-    ("xmas_baum_klein", 5.0, 12.6),     # Seance-Salon neben dem Kamin
+    ("xmas_baum", 3.4, 1.9),            # Eingangshalle, rechts vor der Freitreppe
+    ("xmas_geschenke", 3.9, 1.4),       # davor
+    ("xmas_nussknacker", -4.5, 2.4),    # Eingangshalle, Westseite
+    ("xmas_baum_klein", -3.0, 13.0),    # Seance-Salon links neben dem Kamin
     ("xmas_lebkuchenhaus", -11.6, 12.4),  # Kueche
     ("xmas_adventskranz", -14.5, -6.6),   # Kapelle
     ("xmas_festtafel", 11.0, -5.6),     # Arbeitszimmer

@@ -78,8 +78,10 @@ CLEARINGS = [
 ]
 ICE = [("canal", _CANAL)]
 
-# Ringstrasse als eigene Flaeche (kein Raum: Flur), plus vier Durchgaenge durch die Buden auf den Diagonalen
-WALK_EXTRA = [("ring", 0.0, 0.0, RING_IN, RING_OUT)]
+# Ringstrasse als eigene Flaeche (kein Raum: Flur), plus vier Durchgaenge durch die Buden auf den Diagonalen.
+# Der Budenring zwischen Platz und Strasse ist begehbar (Pruefung 08.11.: als Wand gesperrt blieb man an leerem Pflaster
+# neben den aeusseren Buden und 0,3 m vor den Budenboegen haengen); gesperrt sind nur die Budenreihen selbst (BLOCKERS).
+WALK_EXTRA = [("ring", 0.0, 0.0, RING_IN, RING_OUT), ("ring", 0.0, 0.0, STALLS_IN - 0.3, RING_IN + 0.05)]
 STREET_ROOM = ("Ring Road", "Weapons")   # Ringstrasse samt Gassen als Raum der Waffen-Konsolen
 PATHS = [(2.0, [polar(4.2, d), polar(7.4, d)]) for d in (45, 135, 225, 315)] + [
     path(2.0, [(22, 7.4), (22, 4.6)]),                  # N  -> Rathaus
@@ -112,6 +114,10 @@ FIXED = {
     "Electrical/SwitchConsole/0": W(41.4, 21.0),      # Lights Out
     "Comms/FixCommsConsole/0": W(39, 2.4),            # Telegraph Down
     "MedBay/MedScanner/0": W(9, 28.4),
+    # Platz: die Plaetze vom 06.11. festhalten (seit der Budenring begehbar ist, faende die Platzsuche dort keinen Rand mehr)
+    "Cafeteria/DataConsole/2": (-1.54, 4.45),
+    "Cafeteria/FixWiringConsole/4": (2.22, 4.08),
+    "Cafeteria/GarbageConsole/2": (-4.45, 1.62),
     # Waffen-Konsolen an der Ringstrasse (aussen, zwischen den Gassen)
     "Weapons/WeaponConsole/0": polar(8.7, 67.5),
     "Weapons/UploadDataConsole/1": polar(8.7, 157.5),
@@ -132,8 +138,44 @@ ART = "krampus"                          # volle Grafik (winter_floor/winter_art
 # zwoelf Buden im Budenring (Mitte r = 5,85), je drei zwischen zwei Durchgaengen
 _STALL_KINDS = ["bude_gluehwein", "bude_lebkuchen", "bude_spielzeug", "maronistand", "bude_lebkuchen", "bude_gluehwein",
                 "bude_spielzeug", "bude_lebkuchen", "maronistand", "bude_gluehwein", "bude_spielzeug", "bude_lebkuchen"]
-_STALLS = [(k, ("circle",) + polar(5.85, a) + (0.65,), "glass")
-           for k, a in zip(_STALL_KINDS, [q + d for q in (0, 90, 180, 270) for d in (-24, 0, 24)])]
+_STALL_ANGLES = [q + d for q in (0, 90, 180, 270) for d in (-24, 0, 24)]
+# Die Buden selbst haben keine eigene Kollision mehr: je Bogen sperrt eine Flaeche die drei Buden samt der Luecken dazwischen
+# (sonst schluepfte man zwischen zwei Buden hindurch, deren Daecher sich im Bild beruehren).
+_STALLS = [(k, ("circle",) + polar(5.85, a) + (0.65,), "deco") for k, a in zip(_STALL_KINDS, _STALL_ANGLES)]
+_STALL_FOOT = {"maronistand": (-0.75, 0.45)}         # gezeichneter Fuss relativ zur Mitte (Buden: +-1,0 m), Tiefe 1,0 m
+
+
+def _stall_rows():
+    """Je Bogen: die drei Budenfuesse plus Verbindungsstuecke dazwischen, nur so breit, wie sich die Nachbarn ueberlappen
+    (eine konvexe Huelle sperrte neben dem schmalen Maronistand einen Keil leeres Pflaster)."""
+    from shapely.geometry import box as _box
+    from shapely.ops import unary_union
+    rects = []
+    for k, a in zip(_STALL_KINDS, _STALL_ANGLES):
+        x, y = polar(5.85, a)
+        d0, d1 = _STALL_FOOT.get(k, (-1.0, 1.0))
+        base = y - 0.65
+        rects.append((x + d0, base, x + d1, base + 1.0))
+    rows = []
+    for g, q in enumerate((0, 90, 180, 270)):
+        r = rects[3 * g:3 * g + 3]
+        parts = [_box(*b) for b in r]
+        if q in (0, 180):                    # Ost/West: Buden uebereinander
+            r = sorted(r, key=lambda b: b[1])
+            for lo, up in zip(r, r[1:]):
+                if lo[3] < up[1]:
+                    parts.append(_box(max(lo[0], up[0]), lo[3], min(lo[2], up[2]), up[1]))
+        else:                                # Nord/Sued: Buden nebeneinander
+            r = sorted(r, key=lambda b: b[0])
+            for le, ri in zip(r, r[1:]):
+                if le[2] < ri[0]:
+                    parts.append(_box(le[2], max(le[1], ri[1]), ri[0], min(le[3], ri[3])))
+        u = unary_union(parts).buffer(0.001, join_style=2).buffer(-0.001, join_style=2)
+        rows.append(("poly", [(round(px, 3), round(py, 3)) for px, py in list(u.exterior.coords)[:-1]]))
+    return rows
+
+
+BLOCKERS = _stall_rows()
 
 PROPS = [
     ("baum", ("circle", 0.0, 0.7, 0.55), "glass"),
@@ -160,6 +202,19 @@ PROPS = [
     ("laterne", ("circle",) + polar(9.0, a) + (0.15,), "glass") for a in (22.5, 112.5, 202.5, 247.5, 337.5)
 ]
 PROP_FLIP = {i for i, p in enumerate(PROPS) if p[0].startswith("bude") and i % 2}
+
+
+def _hit(kind, shape):
+    """Kollision am sichtbaren Fuss (Pruefung 08.11.)."""
+    _c, x, y, r = shape
+    if kind == "laterne":                    # der Mast steht 0,32 m oestlich der Layout-Mitte (Kopf haengt nach Westen)
+        return ("ellipse", round(x + 0.32, 3), y, 0.3, r)
+    if kind == "baum":                       # unterste Aeste 2,8 m breit, vorher nur der Stamm (1,1 m)
+        return ("ellipse", x, y - 0.05, 1.2, 0.5)
+    return ("ellipse", x, y, 0.84, r)        # Kessel: Fuesse 1,7 m auseinander
+
+
+HITBOX = {(k, s): _hit(k, s) for k, s, _m in PROPS if k in ("laterne", "baum", "kessel")}
 PROP_COLORS = {
     "baum": (40, 110, 60), "karussell": (200, 90, 110), "kessel": (110, 80, 60), "ofen": (120, 70, 50),
     "uhrwerk": (170, 150, 80), "krippe": (150, 112, 74), "hobelbank": (150, 112, 74),

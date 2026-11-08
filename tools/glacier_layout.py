@@ -183,6 +183,20 @@ PROPS = [
     ("tanne_klein", ("circle",) + W(26.2, 2.0) + (0.3,), "glass"),
     ("tanne_klein", ("circle",) + W(18.9, 28.3) + (0.3,), "glass"),
 ]
+
+
+def _hit(kind, shape):
+    """Kollision am sichtbaren Fuss (Pruefung 08.11.: Sockel und Raeder ragten 0,25 bis 0,47 m ueber die Kreise hinaus,
+    man stand auf dem Betonsockel des Seilrads). Die Bilder bleiben, wo sie sind."""
+    _c, x, y, r = shape
+    if kind == "seilrad":                       # Betonsockel 2,5 m breit, darueber das Rad
+        return ("rect", x - 1.25, y - r, x + 1.25, y + 0.5)
+    if kind == "kanone":                        # Turmfuss 1,7 m
+        return ("rect", x - 0.85, y - r, x + 0.85, y + 0.3)
+    return ("ellipse", x, y, 0.8, r)            # Schneekanone: Raeder 1,6 m auseinander
+
+
+HITBOX = {(k, s): _hit(k, s) for k, s, _m in PROPS if k in ("seilrad", "kanone", "schneekanone")}
 PROP_COLORS = {
     "kamin": (120, 70, 50), "tisch": (150, 112, 74), "theke": (130, 92, 60), "saunabank": (176, 140, 96),
     "seilrad": (90, 96, 110), "kanone": (110, 116, 128), "schneekanone": (190, 196, 210), "skiregal": (170, 70, 60),

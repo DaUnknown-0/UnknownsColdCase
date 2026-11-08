@@ -12,10 +12,10 @@ internal static class WinterManorXmas
 {
     public static readonly (string Kind, int Atlas, int X, int Y, int W, int H, float WorldX, float WorldY, float BaseY, float FootX0, float FootX1)[] Props =
     {
-        ("xmas_baum", 10, 162, 573, 338, 451, 3.844f, 1.281f, 1.400f, 3.963f, 5.838f),
-        ("xmas_geschenke", 10, 983, 901, 157, 123, 3.109f, 0.381f, 0.500f, 3.228f, 3.972f),
-        ("xmas_nussknacker", 10, 1581, 717, 135, 307, -5.622f, 2.281f, 2.400f, -5.503f, -4.897f),
-        ("xmas_baum_klein", 10, 504, 765, 201, 259, 4.372f, 12.481f, 12.600f, 4.491f, 5.509f),
+        ("xmas_baum", 10, 162, 573, 338, 451, 2.344f, 1.781f, 1.900f, 2.462f, 4.338f),
+        ("xmas_geschenke", 10, 983, 901, 157, 123, 3.409f, 1.281f, 1.400f, 3.528f, 4.272f),
+        ("xmas_nussknacker", 10, 1581, 717, 135, 307, -4.922f, 2.281f, 2.400f, -4.803f, -4.197f),
+        ("xmas_baum_klein", 10, 504, 765, 201, 259, -3.628f, 12.881f, 13.000f, -3.509f, -2.491f),
         ("xmas_lebkuchenhaus", 10, 1349, 829, 228, 195, -12.312f, 12.281f, 12.400f, -12.194f, -11.006f),
         ("xmas_adventskranz", 10, 0, 845, 158, 179, -14.994f, -6.719f, -6.600f, -14.875f, -14.125f),
         ("xmas_festtafel", 10, 709, 805, 270, 219, 10.156f, -5.719f, -5.600f, 10.275f, 11.725f),
@@ -30,9 +30,9 @@ internal static class WinterManorXmas
     // Glas-Sperren am Fuss der grossen Stuecke (man laeuft nicht durch den Baum)
     public static readonly Vector2[][] Glass =
     {
-        new Vector2[] { new(4.350f, 1.350f), new(5.450f, 1.350f), new(5.450f, 1.750f), new(4.350f, 1.750f) },
-        new Vector2[] { new(-5.400f, 2.350f), new(-5.000f, 2.350f), new(-5.000f, 2.750f), new(-5.400f, 2.750f) },
-        new Vector2[] { new(4.700f, 12.550f), new(5.300f, 12.550f), new(5.300f, 12.950f), new(4.700f, 12.950f) },
+        new Vector2[] { new(2.850f, 1.850f), new(3.950f, 1.850f), new(3.950f, 2.250f), new(2.850f, 2.250f) },
+        new Vector2[] { new(-4.700f, 2.350f), new(-4.300f, 2.350f), new(-4.300f, 2.750f), new(-4.700f, 2.750f) },
+        new Vector2[] { new(-3.300f, 12.950f), new(-2.700f, 12.950f), new(-2.700f, 13.350f), new(-3.300f, 13.350f) },
         new Vector2[] { new(-12.050f, 12.350f), new(-11.150f, 12.350f), new(-11.150f, 12.750f), new(-12.050f, 12.750f) },
         new Vector2[] { new(-14.750f, -6.650f), new(-14.250f, -6.650f), new(-14.250f, -6.250f), new(-14.750f, -6.250f) },
         new Vector2[] { new(10.200f, -5.650f), new(11.800f, -5.650f), new(11.800f, -5.250f), new(10.200f, -5.250f) },

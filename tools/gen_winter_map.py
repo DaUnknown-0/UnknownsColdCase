@@ -8,6 +8,8 @@
 #   python tools/gen_winter_map.py glacier          Glacier Lodge (glacier_layout.py)
 #   python tools/gen_winter_map.py krampusmarket    Krampus Market (krampusmarket_layout.py)
 #   --fast                                          Boden mit 24 px/m (Probelauf)
+#   --collision-only                                nur Kollision, Raeume und Flure in map.json neu (Grafik, Konsolen-
+#                                                   plaetze und alles andere bleiben wie im letzten Volllauf)
 #
 # Kopie von Unknown's Halloweens gen_graveyard.py (Stand 05.11.2026), erweitert um Polygon-, Kreis- und Ringflaechen,
 # Wege mit eigener Breite und Felsen (nur Optik). Grafik (seit 06.11. "komplettes Design"): winter_floor.py (Boden, Waende,
@@ -143,8 +145,13 @@ def hit_shape(s, kind):
     return getattr(L, "HITBOX", {}).get((kind, s), s)
 
 
+def blockers():
+    """Glas-Sperren ohne eigenes Bild (Budenreihen auf dem Krampus-Markt: eine Flaeche ueber mehrere Buden samt Luecken)."""
+    return [shape_geom(s) for s in getattr(L, "BLOCKERS", [])]
+
+
 def obstacles():
-    return [shape_geom(hit_shape(s, k)) for k, s, m in L.PROPS if m in ("opaque", "glass")]
+    return [shape_geom(hit_shape(s, k)) for k, s, m in L.PROPS if m in ("opaque", "glass")] + blockers()
 
 
 def place_consoles(walk, rms, doors, obst):
@@ -506,8 +513,9 @@ def split_holes(g):
     return out
 
 
-def emit(ctx, tiles, ppm, props, console_sprites=None):
-    walk, rms, consoles = ctx.walk, ctx.rooms, ctx.consoles
+def collision_fields(ctx):
+    """Alles, was sich aus Begehbarkeit und Hindernissen ergibt: Waende, Sichtkanten, OPAQUE/GLASS, Flure, Raeume."""
+    walk, rms = ctx.walk, ctx.rooms
     full = box(BX0 - 5, BY0 - 5, BX1 + 5, BY1 + 5)
     solid = full.difference(walk)
     move = walk.difference(translate(solid, 0, -0.3)).buffer(0)
@@ -515,7 +523,7 @@ def emit(ctx, tiles, ppm, props, console_sprites=None):
     open_air = box(BX0, BY0, BX1, BY1).difference(unary_union(ctx.shells))
     shadow = unary_union([open_air, walk, translate(walk, 0, 0.45)]).buffer(0)
     opaque = [shape_geom(hit_shape(s, k)) for k, s, m in L.PROPS if m == "opaque"]
-    glass = [shape_geom(hit_shape(s, k)) for k, s, m in L.PROPS if m == "glass"]
+    glass = [shape_geom(hit_shape(s, k)) for k, s, m in L.PROPS if m == "glass"] + blockers()
     edges = unary_union([LineString(r + [r[0]]) for r in rings_of(walk)])
     room_u = unary_union([g for _n, _s, g in rms.values()])
     halls = [g for g in split_holes(walk.difference(room_u).buffer(0)) if g.area > 1.0]
@@ -524,16 +532,7 @@ def emit(ctx, tiles, ppm, props, console_sprites=None):
         ring = unary_union([shape_geom(("ring",) + tuple(w[1:])) for w in getattr(L, "WALK_EXTRA", []) if w[0] == "ring"])
         street = [h for h in halls if h.intersection(ring).area > 0.4 * h.area]
         halls = [h for h in halls if h not in street]
-    vert, hori = park_doors(*door_slots(ctx.doors))
-    buttons = {}
-    for key, (name, sysname, g) in rms.items():
-        if sysname in ("Cafeteria", "Storage", "UpperEngine", "LowerEngine", "Security", "MedBay",
-                       "Electrical", "Reactor", "LifeSupp", "Comms") and sysname not in buttons:
-            c = g.representative_point()
-            buttons[sysname] = v2((c.x, c.y + 0.8))
-    data = {
-        "format": 1, "key": KEY, "displayName": L.DISPLAY_NAME, "resourcePrefix": KEY, "builtInEffects": False,
-        "minX": BX0, "minY": BY0, "maxX": BX1, "maxY": BY1,
+    return {
         "walls": [[v2(q) for q in r] for r in rings_of(move)],
         "shadowWalls": [[v2(q) for q in r] for r in rings_of(shadow)],
         "opaque": [[v2(q) for q in list(p.exterior.coords)[:-1]] for p in opaque],
@@ -544,6 +543,22 @@ def emit(ctx, tiles, ppm, props, console_sprites=None):
                   for k, (n, s_, g) in rms.items()] +
                  [{"key": f"street{i}", "name": L.STREET_ROOM[0], "room": L.STREET_ROOM[1], "area": [v2(q) for q in list(g.exterior.coords)[:-1]]}
                   for i, g in enumerate(street)],
+    }
+
+
+def emit(ctx, tiles, ppm, props, console_sprites=None):
+    rms, consoles = ctx.rooms, ctx.consoles
+    vert, hori = park_doors(*door_slots(ctx.doors))
+    buttons = {}
+    for key, (name, sysname, g) in rms.items():
+        if sysname in ("Cafeteria", "Storage", "UpperEngine", "LowerEngine", "Security", "MedBay",
+                       "Electrical", "Reactor", "LifeSupp", "Comms") and sysname not in buttons:
+            c = g.representative_point()
+            buttons[sysname] = v2((c.x, c.y + 0.8))
+    data = {
+        "format": 1, "key": KEY, "displayName": L.DISPLAY_NAME, "resourcePrefix": KEY, "builtInEffects": False,
+        "minX": BX0, "minY": BY0, "maxX": BX1, "maxY": BY1,
+        **collision_fields(ctx),
         "floorPixelsPerMeter": ppm,
         "floorTiles": [{"index": i, "x": round(wx, 4), "y": round(wy, 4), "w": w, "h": h} for i, wx, wy, w, h in tiles],
         "propPixelsPerMeter": PROP_PPM, "props": props, "consoleSprites": console_sprites or [],
@@ -565,7 +580,21 @@ def emit(ctx, tiles, ppm, props, console_sprites=None):
     }
     (OUT / "map.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     print(f"map.json: rooms {len(rms)}, doors {len(vert)}V/{len(hori)}H, consoles {len(consoles)}, vents {len(L.VENTS)}, "
-          f"hallways {len(halls)}, props {len(props)}")
+          f"hallways {len(data['hallways'])}, props {len(props)}")
+
+
+def collision_only(walk, outdoor, shells, doors, rms, obst):
+    """map.json des letzten Volllaufs behalten, nur Kollision/Raeume/Flure neu. Die Konsolen bleiben auf ihren Plaetzen
+    (eine neue Hindernisform darf sie nicht verschieben, sonst passt der Boden nicht mehr dazu)."""
+    data = json.loads((OUT / "map.json").read_text(encoding="utf-8"))
+    consoles = {k: tuple(v) for k, v in data["consoles"].items()}
+    bad = check_reach(walk, rms, doors, obst, consoles)
+    ctx = Ctx(walk, outdoor, shells, doors, rms, consoles)
+    before = {k: len(data[k]) for k in ("walls", "opaque", "glass", "hallways", "rooms")}
+    data.update(collision_fields(ctx))
+    (OUT / "map.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
+    print("map.json (nur Kollision): " + ", ".join(f"{k} {before[k]}->{len(data[k])}" for k in before))
+    return bad
 
 
 def preview(ctx):
@@ -606,6 +635,10 @@ def main(argv):
     walk, outdoor, shells, doors = build()
     rms = rooms(walk)
     obst = obstacles()
+    if "--collision-only" in argv:
+        if collision_only(walk, outdoor, shells, doors, rms, obst):
+            print("!! reach problem(s)")
+        return
     consoles = place_consoles(walk, rms, doors, obst)
     bad = check_reach(walk, rms, doors, obst, consoles)
     ctx = Ctx(walk, outdoor, shells, doors, rms, consoles)
