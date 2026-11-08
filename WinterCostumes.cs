@@ -117,6 +117,20 @@ namespace UnknownsColdCase {
             new Costume { Key = "elf", KillKey = null, Name = "Winter Elf", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "nutcracker", KillKey = null, Name = "Winter Nutcracker", HasLegs = false, HasAccent = true, HidesBody = true },
             new Costume { Key = "snowqueen", KillKey = null, Name = "Winter Snow Queen", HasLegs = false, HasAccent = true, HidesBody = true },
+            // 2026-11-08, sets three and four (User picked all twelve in the costume shop page, drawn by GPT): same pipeline,
+            // gpt/costume_winter3 and costume_winter4. Accent = the parts drawn cyan in the lineup plus the visible crewmate body.
+            new Costume { Key = "snowglobe", KillKey = null, Name = "Winter Snow Globe", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "skipatrol", KillKey = null, Name = "Winter Ski Patrol", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "gondola", KillKey = null, Name = "Winter Gondola", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "marketstall", KillKey = null, Name = "Winter Market Stall", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "lucia", KillKey = null, Name = "Winter Saint Lucia", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "conductor", KillKey = null, Name = "Winter Night Conductor", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "jackfrost", KillKey = null, Name = "Winter Jack Frost", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "xmastree", KillKey = null, Name = "Winter Christmas Tree", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "giftbox", KillKey = null, Name = "Winter Gift Box", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "tomte", KillKey = null, Name = "Winter Tomte", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "lumberjack", KillKey = null, Name = "Winter Lumberjack", HasLegs = false, HasAccent = true, HidesBody = true },
+            new Costume { Key = "sweep", KillKey = null, Name = "Winter Chimney Sweep", HasLegs = false, HasAccent = true, HidesBody = true },
         };
 
         // ==================== host options (2026-10-07) ====================
