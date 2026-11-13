@@ -6,6 +6,8 @@
 //     unsichtbar sind (drinnen schneit es nicht).
 //   - Atemwoelkchen: jeder lebende Spieler im Freien atmet etwa alle 1,6 Sekunden eine kleine Wolke aus (in Blickrichtung).
 //   - Kaelte-Sabotage ("Cold Snap" = O2 der Skeld): solange sie laeuft, zieht vom Bildschirmrand ein Frostrand herein.
+//   - Aufgaben ohne Konsole: die Kartendaten sind die grosse Hollowmere-Fassung ohne Weapons- und AlignEngine-Konsolen;
+//     "Clear Asteroids" und "Align Engine Output" fliegen vor der Task-Vergabe aus den Listen (wie TrimTasks in Halloween).
 // Bilder sind zur Laufzeit gezeichnet (weiche Scheiben, Frostrand), Layer 11 fuer die Welt, Kamera-Kind fuer den Rand.
 
 using System.Collections.Generic;
@@ -86,8 +88,42 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
         return _frostSprite;
     }
 
+    // ------------------------------------------------------------------ Aufgaben ohne Konsole
+
+    private bool _tasksTrimmed;
+
+    /// <summary>Ohne Weapons-Konsole waere "Clear Asteroids" unloesbar, ohne AlignEngine-Konsolen "Align Engine Output"; die
+    /// Crew koennte dann nicht ueber Tasks gewinnen. Beide fliegen aus den Listen der Karte, bevor der Host Tasks verteilt
+    /// (Kartenbau und erster Tick, beides harmlos doppelt).</summary>
+    private void TrimTasks()
+    {
+        if (_tasksTrimmed) return;
+        var ship = ShipStatus.Instance;
+        if (ship == null) return;
+        _tasksTrimmed = true;
+        int before = Count(ship.CommonTasks) + Count(ship.ShortTasks) + Count(ship.LongTasks);
+        ship.CommonTasks = WithoutConsoleless(ship.CommonTasks);
+        ship.ShortTasks = WithoutConsoleless(ship.ShortTasks);
+        ship.LongTasks = WithoutConsoleless(ship.LongTasks);
+        int after = Count(ship.CommonTasks) + Count(ship.ShortTasks) + Count(ship.LongTasks);
+        if (after != before) ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] removed {before - after} task(s) without console (Clear Asteroids, Align Engine Output)");
+    }
+
+    private static int Count(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask> a) => a?.Length ?? 0;
+
+    private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask> WithoutConsoleless(
+        Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask> a)
+    {
+        if (a == null) return a;
+        var keep = new List<NormalPlayerTask>();
+        foreach (var t in a) if (t == null || (t.TaskType != TaskTypes.ClearAsteroids && t.TaskType != TaskTypes.AlignEngineOutput)) keep.Add(t);
+        return keep.Count == a.Length ? a : new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask>(keep.ToArray());
+    }
+
     public void OnBuilt(Transform worldRoot)
     {
+        _tasksTrimmed = false;
+        try { TrimTasks(); } catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Manor] task trim failed: {e.Message}"); }
         var go = new GameObject("ColdCase_WinterManor") { layer = 11 };
         go.transform.SetParent(worldRoot, false);
         _root = go.transform;
@@ -110,6 +146,7 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
 
     public void Tick(float dt)
     {
+        if (!_tasksTrimmed) { try { TrimTasks(); } catch { } }
         if (_root == null) return;
         var cam = Camera.main;
         if (cam == null) return;
