@@ -57,9 +57,18 @@ internal static class WinterMaps
             json = r.ReadToEnd();
         }
         var probe = AtlasMapFile.Read(json, asm, ns);            // fails loud here, not at the first round
-        bool ok = AtlasMaps.Register(key, label, () => AtlasMapFile.Read(json, asm, ns), asm, ns,
+        bool ok = AtlasMaps.Register(key, label, () => Make(key, json, asm, ns), asm, ns,
             button: $"button_{key}.png", icon: $"icon_{key}.png", contentVersion: ColdCasePlugin.PluginVersion);
+        if (ok) WinterMapIntro.Register(key);
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Maps] {probe.DisplayName} {(ok ? "registered with" : "NOT registered with")} Unknown's Atlas " +
                                       $"({probe.Rooms?.Length ?? 0} rooms, {probe.Consoles?.Count ?? 0} consoles)");
+    }
+
+    // Fresh definition per build; maps with their own mechanics get a fresh world object with it.
+    private static AtlasMapDef Make(string key, string json, System.Reflection.Assembly asm, string ns)
+    {
+        var d = AtlasMapFile.Read(json, asm, ns);
+        if (key == KrampusMarketWorld.Key && d != null && d.World == null) d.World = new KrampusMarketWorld();
+        return d;
     }
 }
