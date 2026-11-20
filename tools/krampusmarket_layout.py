@@ -87,7 +87,7 @@ PATHS = [(2.0, [polar(4.2, d), polar(7.4, d)]) for d in (45, 135, 225, 315)] + [
     path(2.0, [(22, 7.4), (22, 4.6)]),                  # N  -> Rathaus
     path(2.0, [(27.6, 9.4), (31.0, 6.2)]),              # NO -> Uhrturm
     path(2.0, [(29.6, 15), (33, 15)]),                  # O  -> Taverne
-    path(2.0, [(27.6, 20.6), (32.0, 24.2)]),            # SO -> Bahnhof
+    path(2.0, [(27.6, 20.6), (32.0, 23.0), (32.0, 24.5)]),            # SO -> Bahnhof
     path(1.8, [(28.7, 21.5), (32.6, 21.5)]),            #       Abzweig Spielzeugwerkstatt
     path(2.0, [(22, 22.6), (22, 25.5)]),                # S  -> Nachtwache
     path(2.0, [(16.4, 20.6), (13, 24.5)]),              # SW -> Apotheke
@@ -126,7 +126,7 @@ FIXED = {
 VENTS = {
     0: W(4, 4), 1: W(4, 13.5), 2: W(10.5, 28), 3: W(19.5, 28),
     4: W(17.5, 2.6), 5: W(32.4, 3.2), 6: W(40, 4.2),
-    7: W(40, 13), 8: W(41, 22), 9: W(39.5, 27.5), 10: W(34.4, 22.3),
+    7: W(40, 13), 8: W(41, 22), 9: W(39.5, 27.5), 10: W(34.4, 22.05),
 }
 VENT_NETS = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9, 10]]
 VENT_BRIDGES = []
@@ -141,7 +141,10 @@ _STALL_KINDS = ["bude_gluehwein", "bude_lebkuchen", "bude_spielzeug", "maronista
 _STALL_ANGLES = [q + d for q in (0, 90, 180, 270) for d in (-24, 0, 24)]
 # Die Buden selbst haben keine eigene Kollision mehr: je Bogen sperrt eine Flaeche die drei Buden samt der Luecken dazwischen
 # (sonst schluepfte man zwischen zwei Buden hindurch, deren Daecher sich im Bild beruehren).
-_STALLS = [(k, ("circle",) + polar(5.85, a) + (0.65,), "deco") for k, a in zip(_STALL_KINDS, _STALL_ANGLES)]
+# Seit 15.11. (User: "Alles eigene Staende, eigene Hitboxen") hat jede Bude wieder ihre eigene Sperre ueber dem gezeichneten
+# Fuss (HITBOX unten); die gemeinsamen Budenreihen (BLOCKERS) sind weg. Zwischen zwei Buden bleiben 0,4 m, zu schmal
+# fuer einen Spieler, man schluepft also weiterhin nicht hindurch.
+_STALLS = [(k, ("circle",) + polar(5.85, a) + (0.65,), "glass") for k, a in zip(_STALL_KINDS, _STALL_ANGLES)]
 _STALL_FOOT = {"maronistand": (-0.75, 0.45)}         # gezeichneter Fuss relativ zur Mitte (Buden: +-1,0 m), Tiefe 1,0 m
 
 
@@ -175,7 +178,7 @@ def _stall_rows():
     return rows
 
 
-BLOCKERS = _stall_rows()
+BLOCKERS = []                               # bis 15.11.: _stall_rows() (eine Sperre je Bogen)
 
 PROPS = [
     ("baum", ("circle", 0.0, 0.7, 0.55), "glass"),
@@ -215,6 +218,19 @@ def _hit(kind, shape):
 
 
 HITBOX = {(k, s): _hit(k, s) for k, s, _m in PROPS if k in ("laterne", "baum", "kessel")}
+
+
+def _stall_hit(kind, shape):
+    """Bude: Rechteck ueber dem gezeichneten Fuss (2,0 m, Maronistand 1,2 m), 1,0 m tief ab der Standlinie."""
+    _c, x, y, _r = shape
+    d0, d1 = _STALL_FOOT.get(kind, (-1.0, 1.0))
+    base = y - 0.65
+    return ("rect", round(x + d0 + 0.03, 3), round(base, 3), round(x + d1 - 0.03, 3), round(base + 1.0, 3))
+
+
+HITBOX.update({(k, s): _stall_hit(k, s) for k, s, _m in _STALLS})
+# Krampus-Figur (Pruefung 15.11., K-3): der Steinsockel reichte 0,3 m westlich und suedlich ueber den Kreis
+HITBOX[("krampus", ("circle", -2.9, 2.4, 0.5))] = ("rect", -3.66, 1.92, -2.14, 2.8)
 PROP_COLORS = {
     "baum": (40, 110, 60), "karussell": (200, 90, 110), "kessel": (110, 80, 60), "ofen": (120, 70, 50),
     "uhrwerk": (170, 150, 80), "krippe": (150, 112, 74), "hobelbank": (150, 112, 74),

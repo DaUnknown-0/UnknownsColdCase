@@ -76,6 +76,12 @@ internal static class WinterManor
         };
         typeof(AtlasMapDef).GetField("CameraZoom")?.SetValue(d, 1.35f);
         typeof(AtlasMapDef).GetField("PropTops")?.SetValue(d, WinterManorData.PropTops);
+        // Kollisionspruefung 15.11. (W-2): das Teleskop hatte die Box um das Rohr, die Stativbeine standen 0,6 m davor frei.
+        // Atlas kennt ConsoleFootprints erst seit 15.11.; aelteres Atlas: Feld fehlt, nichts passiert.
+        typeof(AtlasMapDef).GetField("ConsoleFootprints")?.SetValue(d, new System.Collections.Generic.Dictionary<string, float[]>
+        {
+            ["Nav/StabilizeSteeringConsole/0"] = new[] { -0.55f, -0.53f, 0.6f, 0.2f },
+        });
         d.World = new WinterManorWorld();
         return d;
     }

@@ -353,6 +353,7 @@ def main():
     data = json.loads((SRC / "map.json").read_text(encoding="utf-8"))
     data["key"] = KEY
     data["displayName"] = NAME
+    data["vents"].update({"7": [1.33, 1.50], "9": [3.30, 4.85], "13": [28.30, 4.85]})
     data["world"] = KEY
     data["taskNames"] = {**data.get("taskNames", {}), **TASK_NAMES}
     winter_scroll().save(OUT / "train_scroll_0.png", optimize=True)
@@ -383,6 +384,9 @@ def main():
         gw = KINDS[kind][2]
         if gw > 0:
             data["glass"].append([[cx - gw / 2, base - 0.05], [cx + gw / 2, base - 0.05], [cx + gw / 2, base + 0.3], [cx - gw / 2, base + 0.3]])
+    # Kollisionspruefung 15.11. (P-1): das kleine Pult im Speisewagen steht knapp 0,45 m vor der Wand; Atlas nimmt Kabelkaesten
+    # (FixWiring) von der Wand-Auffuellung aus, also hier eine feste Grundflaeche ueber dem Sockel.
+    data.setdefault("consoleFootprints", {})["Cafeteria/FixWiringConsole/4"] = [-0.16, 0.02, 0.16, 0.5]
     (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     brand("button_train.png", f"button_{KEY}.png", "CHRISTMAS EVE")
     brand("icon_train.png", f"icon_{KEY}.png", None)
