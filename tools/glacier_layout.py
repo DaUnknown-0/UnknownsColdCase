@@ -94,7 +94,7 @@ PATHS = [
     path(2.0, [(21, 19.5), (21, 21.5)]),                                      # Huette S -> Eisbahn
     path(2.0, [(24, 10.5), (24, 8.6), (30, 8.6), (30, 7)]),                   # Huette N -> Wetterstation
     path(2.0, [(24, 8.6), (24, 6.4)]),                                        # Abzweig Lawinenplattform
-    path(2.0, [(30, 8.6), (35.2, 8.6)]),                                      # -> Bergstation (Westeingang)
+    path(2.0, [(30, 8.6), (35.2, 7.7)]),                                      # -> Bergstation (Westeingang)
     path(1.6, [(35, 13), (36.5, 13)]),                                        # Bar -> Liftwarte
     path(1.8, [(39.5, 19.5), (39.5, 23.2), (37, 23.2)]),                      # Generator -> Schneekanonenhof
     path(1.6, [(27, 25.5), (28, 25.5)]),                                      # Eisbahn -> Schneekanonenhof
@@ -123,7 +123,7 @@ DECO_AREAS = [("cable", _line_quad((5.5, 25), (5.5, 0), 0.07), (40, 46, 58)),
               ("cable", _line_quad((39, 5), (39, 0), 0.07), (40, 46, 58))]
 
 SPAWN = W(21, 16.6)
-SPAWN_RADIUS = 1.8
+SPAWN_RADIUS = 1.4
 EMERGENCY = W(21, 15)                    # Alarmglocke am Kamin
 SURVEILLANCE = W(41.6, 11.4)             # Liftwarte
 ADMIN_TABLE = W(12.2, 13.0)              # Pistenplan in der Pistenwacht
@@ -140,8 +140,8 @@ FIXED = {
 }
 VENTS = {
     0: W(9.2, 11.6), 1: W(3, 27.5), 2: W(14, 23), 3: W(13.5, 28.4),
-    4: W(17, 18), 5: W(22.5, 27.5), 6: W(30.5, 18.4), 7: W(32, 26.5),
-    8: W(23.5, 4), 9: W(31, 3), 10: W(40.5, 4), 11: W(40, 12.5),
+    4: W(16.69, 18.58), 5: W(22.5, 27.5), 6: W(30.5, 18.4), 7: W(32, 26.5),
+    8: W(23.80, 4.01), 9: W(31, 3), 10: W(40.5, 4), 11: W(40, 12.5),
 }
 VENT_NETS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]
 VENT_BRIDGES = []

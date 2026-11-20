@@ -54,6 +54,7 @@ COLLISION_FIXES = [
     ((11.50, 12.95, 13.40, 13.55), ("x", 11.80, 13.10)),     # Kleiderstange (Box Room): Gestell 11,80 bis 13,10
     ((14.45, -4.70, 16.15, -4.25), ("x", 14.00, 16.60)),     # Buecherregal (Study): GPT-Regal 13,97 bis 16,63
     ((5.12, -11.80, 6.12, -11.30), ("shift", -0.25, 0.0)),   # Lichtstativ (Driveway, gespiegelt): Beine 4,91 bis 5,84
+    ((-11.80, 0.40, -10.00, 1.40), ("x", -11.60, -10.20)),   # Kohlenhaufen (Boiler Room, 15.11. W-4): Haufen + Schaufel -11,64 bis -10,16
 ]
 
 
@@ -278,6 +279,8 @@ def main(argv):
     copied = 0
     for f in SRC_RES.iterdir():
         n = f.name
+        if n.startswith("task_up_") or n.endswith("_up.png"):
+            continue  # Winter Manor hat nur das Erdgeschoss.
         if (n.startswith("villa_consoles_") and n.endswith(".png")) or n.startswith("villa_minimap_") or n.startswith("task_"):
             shutil.copyfile(f, OUT / n)
             copied += 1
