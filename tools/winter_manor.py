@@ -87,6 +87,21 @@ def fix_collision(cs):
     return cs[:a] + body + cs[b:]
 
 
+# Konsolen, die im Winter anders stehen als im Hollowmere-Original (Task-Umzuege 12/2026: die Plaetze kommen aus
+# VillaLarge.g.cs, nur wo die Weihnachtsdeko aus winter_xmas.py im Weg steht, rueckt die Konsole hier ab). Weltmeter.
+WINTER_CONSOLES = {
+    "Electrical/FixWiringConsole/0": (-16.35, -7.10),    # Chapel: im Sommer an der Nordwand, dort steht der Adventskranz
+}
+
+
+def winter_consoles(cs):
+    for key, (x, y) in WINTER_CONSOLES.items():
+        cs, n = re.subn(r'(\["' + re.escape(key) + r'"\] = )new\(-?[0-9.]+f, -?[0-9.]+f\)', rf"\g<1>new({x:.3f}f, {y:.3f}f)", cs)
+        if n != 1:
+            print(f"WARN winter console {key}: {n} matches")
+    return cs
+
+
 def indoor_geom():
     rects = []
     for x0, y0, x1, y1 in INDOOR_PLAN:
@@ -294,6 +309,7 @@ def main(argv):
     cs = cs.replace("namespace UnknownsHalloween;", "namespace UnknownsColdCase;")
     cs = cs.replace("internal static class VillaLarge", "internal static class WinterManorData")
     cs = fix_collision(cs)
+    cs = winter_consoles(cs)
     OUT_CS.parent.mkdir(parents=True, exist_ok=True)
     OUT_CS.write_text(cs, encoding="utf-8")
     print(f"-> {OUT_CS.name}")

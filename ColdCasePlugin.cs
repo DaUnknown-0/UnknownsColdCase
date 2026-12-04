@@ -105,6 +105,8 @@ public class ColdCasePlugin : BasePlugin
 
         // PatchAll runs the HarmonyPrepare hook that sets the costumes up (WinterCostumes.KillHook.Prepare).
         new Harmony(PluginGuid).PatchAll();
+        // host options of the small winter features, after the costume options so they follow them in the list
+        WinterExtras.CreateOptions();
 
         try { HasAtlas = IL2CPPChainloader.Instance.Plugins.ContainsKey(AtlasGuid); } catch { }
         if (HasAtlas)

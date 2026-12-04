@@ -339,6 +339,15 @@ def brand(src_name, dst_name, label):
     im.save(OUT / dst_name)
 
 
+# Task-Plaetze, die im Winter von der Zugkarte abweichen (Task-Rework 04.12.): im Schlafwagen steht der grosse Baum genau dort,
+# wo die Zugkarte den Kabelkasten hat, also haengt er im Winter weiter oestlich an der Suedwand; im Telegraf rueckt das Schwungrad
+# etwas nach Osten, weil der Schacht hier wegen des kleinen Baums bei 1,33 liegt.
+WINTER_CONSOLES = {
+    "Nav/FixWiringConsole/3": [-15.9, -6.5],
+    "UpperEngine/AlignEngineConsole/0": [2.3, 1.45],
+}
+
+
 # ----------------------------------------------------------------------------------------------- Hauptablauf
 def main():
     if OUT.exists():
@@ -356,6 +365,7 @@ def main():
     data["vents"].update({"7": [1.33, 1.50], "9": [3.30, 4.85], "13": [28.30, 4.85]})
     data["world"] = KEY
     data["taskNames"] = {**data.get("taskNames", {}), **TASK_NAMES}
+    data["consoles"].update(WINTER_CONSOLES)
     winter_scroll().save(OUT / "train_scroll_0.png", optimize=True)
     winter_far().save(OUT / "train_scroll_far_0.png", optimize=True)
     for i, im in floor_garlands(data).items():

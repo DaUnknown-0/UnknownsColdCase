@@ -133,10 +133,21 @@ FIXED = {
     "Reactor/LowerHandConsole/1": W(41.6, 2.4),       # Runaway Gondola: Notbremse Bergstation
     "LifeSupp/NoOxyConsole/0": W(20.4, 2.8),          # Avalanche Warning: Lawinenkanone
     "Admin/NoOxyConsole/1": W(28.6, 2.6),             # Avalanche Warning: Wetterstation
-    "Electrical/SwitchConsole/0": W(42.2, 17.6),      # Blackout: Sicherungskasten
-    "Comms/FixCommsConsole/0": W(42.2, 7.4),          # Frozen Antenna
-    "MedBay/MedScanner/0": W(16.2, 22.4),
+    "Electrical/SwitchConsole/0": W(42.2, 17.6),      # Blackout: Sicherungskasten (Platz seit 12/2026 in TASK_REWORK)
+    "Comms/FixCommsConsole/0": W(42.2, 7.4),          # Frozen Antenna (Platz seit 12/2026 in TASK_REWORK)
+    "MedBay/MedScanner/0": W(16.2, 22.4),             # (Platz seit 12/2026 in TASK_REWORK)
     "Admin/SwipeCardConsole/0": W(8.8, 27.8),         # Skipass entwerten an der Talstation (Artefakt)
+}
+# Task-Umzuege (Assets/TaskRework, 12/2026): ueberschreiben die Plaetze aus FIXED und der automatischen Verteilung erst
+# am Ende von place_consoles, damit alle anderen Konsolen dort bleiben, wo der Boden sie erwartet. Weltmeter.
+TASK_REWORK = {
+    "Nav/FixWiringConsole/3": (-6.85, -7.05),         # Summit Station -> Mountain Rescue, Nordwand neben dem Erste-Hilfe-Kasten
+    "MedBay/MedScanner/0": (-5.55, -8.9),             # abgerueckt in die Suedostecke (sonst 1,2 m neben dem Kabelkasten)
+    "Nav/UploadDataConsole/0": (20.45, 1.3),          # Summit Station -> Lift Control, Ostwand
+    "Comms/FixCommsConsole/0": (5.55, 10.2),          # Frozen Antenna an die Wetterstation, Westwand
+    "Electrical/FixWiringConsole/0": (20.45, -2.35),  # Generator Hut: tauscht mit dem Sicherungskasten (Upload stand 1,5 m daneben)
+    "Electrical/SwitchConsole/0": (20.45, -3.95),     # Sicherungskasten in die Suedostecke
+    "Storage/AirlockConsole/0": (-7.6, -13.5),        # Ski Rental: Suedwand zwischen Skiregal und Theke (stand 1,1 m neben dem Kabelkasten)
 }
 VENTS = {
     0: W(9.2, 11.6), 1: W(3, 27.5), 2: W(14, 23), 3: W(13.5, 28.4),

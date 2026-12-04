@@ -123,6 +123,15 @@ FIXED = {
     "Weapons/UploadDataConsole/1": polar(8.7, 157.5),
     "Weapons/DivertPowerConsole/1": polar(8.7, 292.5),
 }
+# Task-Umzuege (Assets/TaskRework, 12/2026): ueberschreiben die Plaetze aus FIXED und der automatischen Verteilung erst
+# am Ende von place_consoles, damit alle anderen Konsolen dort bleiben, wo der Boden sie erwartet. Weltmeter.
+TASK_REWORK = {
+    "Nav/UploadDataConsole/0": (-20.85, 11.2),        # Train Station -> Old Church, Westwand zwischen Bank und Altarecke
+    "Nav/FixWiringConsole/3": (-9.8, -13.95),         # Train Station -> Pharmacy, Suedwand
+    "Admin/UploadDataConsole/0": (-4.45, -13.9),      # Send a Telegram: Town Hall -> Night Watch, Suedwestecke
+    "Storage/FixWiringConsole/1": (11.4, -7.9),       # Toy Workshop: Suedwand neben der Hobelbank (drei Konsolen auf 2,7 m Nordwand)
+    "Storage/AirlockConsole/0": (11.15, -5.05),       # Toy Workshop: auf den Platz des Kabelkastens in der Nordwestecke
+}
 VENTS = {
     0: W(4, 4), 1: W(4, 13.5), 2: W(10.5, 28), 3: W(19.5, 28),
     4: W(17.5, 2.6), 5: W(32.4, 3.2), 6: W(40, 4.2),

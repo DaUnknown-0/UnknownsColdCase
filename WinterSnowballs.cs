@@ -1,0 +1,387 @@
+// Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
+// Licensed under GPL-3.0-or-later. See LICENSE for details.
+
+/*
+ * WinterSnowballs - a snowball fight in the lobby (user picked the idea on 2026-12-04). Pure fun, no effect on a round:
+ * it only exists while the lobby is open.
+ *
+ *   - Right mouse button throws a snowball from your crewmate to the mouse position (at most Range away, one every
+ *     Cooldown seconds). Right, not left: the left button walks when mouse movement is on.
+ *   - The throw goes to everyone (module 246 Sub 10: target x, y as floats; the thrower is the sender of the message,
+ *     never a field in it). Every client flies the ball itself and decides the hit itself: the ball flies in an arc,
+ *     so it only hits where it is low, at the start and at the end. Positions differ a little between clients, a hit
+ *     may show on one screen and miss on another. Nothing depends on it.
+ *   - A hit turns the crewmate white for a few seconds (body colours, restored afterwards) and bursts into snow.
+ *
+ * Receivers limit what one sender may have in the air, so a modified client cannot flood the lobby with sprites.
+ *
+ * Inside a round the same snowballs serve two effects of the Christmas Cookies (Cookies/WinterCookiesWinter.cs):
+ * Snowball Pocket (three throws, a hit slows) and Avalanche (snowballs fall on the eater). There a throw is only
+ * taken from somebody who has snowballs left in his pocket.
+ */
+
+using System;
+using System.Collections.Generic;
+using Hazel;
+using UnityEngine;
+using UnknownsCollection;
+
+namespace UnknownsColdCase {
+    internal static class WinterSnowballs {
+        internal const byte SubThrow = 10;
+        private const float Range = 7f, Cooldown = 0.55f, Speed = 8.5f, HitRadius = 0.42f, WhiteTime = 3f;
+        private const int MaxPerThrower = 4;
+
+        private sealed class Ball {
+            public byte Thrower;
+            public Vector2 From, To;
+            public float Age, Life, Arc;
+            public Transform Root, Pic, Shadow;
+            public SpriteRenderer ShadowSr;
+        }
+
+        private sealed class Bit { public Transform T; public SpriteRenderer Sr; public Vector2 Vel; public float Age, Life, Size; public bool Flat, Drift; public Color Tint = Color.white; }
+
+        // a snowball that falls straight down onto a player (the cookies' Avalanche)
+        private sealed class Drop { public byte Target; public float Age, Life, White; public Transform Root, Pic, Shadow; }
+
+        private static readonly List<Ball> balls = new();
+        private static readonly List<Bit> bits = new();
+        private static readonly List<Drop> drops = new();
+        private static bool roundNow;                                          // this frame runs for the cookies, inside a round
+        private static readonly Dictionary<byte, float> white = new();        // player id -> Time.time the snow falls off
+        private static readonly List<byte> done = new();
+        private static float nextThrow, nextWhite;
+        private static bool hinted;
+        private static Sprite ballSprite, shadowSprite, puffSprite, splatSprite;
+
+        /// <summary>Self test: behave as if the lobby were open (the freeplay has none).</summary>
+        internal static bool DiagForce;
+        internal static int Thrown { get; private set; }
+        internal static int Hits { get; private set; }
+
+        private static bool Active() =>
+            WinterExtras.On(WinterExtras.LobbySnowballs, true) && (DiagForce ? PlayerControl.LocalPlayer != null : WinterExtras.InLobby());
+
+        internal static void Boot() => ColdCaseHandshake.Subs[SubThrow] = OnThrow;
+
+        internal static void Tick(float dt) {
+            bool lobby = Active();
+            roundNow = !lobby && RoundMode();
+            if (!lobby && !roundNow) {
+                if (balls.Count > 0 || bits.Count > 0 || white.Count > 0 || drops.Count > 0) Clear();
+                return;
+            }
+            var lp = PlayerControl.LocalPlayer;
+            if (lobby && !hinted && !DiagForce) {
+                hinted = true;
+                try { HudManager.Instance.Notifier.AddDisconnectMessage(De() ? "Schneeballschlacht: Rechtsklick wirft einen Schneeball." : "Snowball fight: right-click throws a snowball."); } catch { }
+            }
+            try {
+                if (Input.GetMouseButtonDown(1) && Time.time >= nextThrow && CanThrow(lp)) {
+                    var cam = Camera.main;
+                    if (cam != null) {
+                        Vector2 target = cam.ScreenToWorldPoint(Input.mousePosition);
+                        if (lobby) ThrowLocal(lp, target); else ThrowInRound(lp, target);
+                    }
+                }
+            } catch (Exception e) { WinterExtras.LogOnce("snowball input", e); }
+            Fly(dt);
+            Whiten();
+        }
+
+        // Inside a round the snowballs belong to the Christmas Cookies (Snowball Pocket, Avalanche).
+        private static bool RoundMode() {
+            try { return WinterCookies.Running() && WinterCookies.InRound() && !WinterCookies.InMeeting(); } catch { return false; }
+        }
+
+        /// <summary>A throw out of the cookies' Snowball Pocket: takes one of its snowballs.</summary>
+        internal static bool ThrowInRound(PlayerControl lp, Vector2 target) {
+            if (!CookieWinter.CanThrow(lp)) return false;
+            if (Vector2.Distance((Vector2)lp.transform.position + new Vector2(0f, 0.15f), target) < 0.3f) return false;   // no throw, no snowball lost
+            ThrowLocal(lp, target);
+            CookieWinter.UseCharge(lp.PlayerId);
+            return true;
+        }
+
+        private static bool De() { try { return UCLocalization.ActiveCode == "german"; } catch { return false; } }
+
+        private static bool CanThrow(PlayerControl lp) {
+            try {
+                if (lp == null || lp.Data == null) return false;
+                if (Minigame.Instance != null) return false;
+                var hud = HudManager.Instance;
+                if (hud != null && hud.Chat != null && hud.Chat.IsOpenOrOpening) return false;
+                if (GameSettingMenu.Instance != null || PlayerCustomizationMenu.Instance != null) return false;
+                return true;
+            } catch { return false; }
+        }
+
+        /// <summary>Throw of the local player: fly it here and tell the others.</summary>
+        internal static void ThrowLocal(PlayerControl lp, Vector2 target) {
+            nextThrow = Time.time + Cooldown;
+            Spawn(lp, target);
+            if (WinterExtras.FreePlay()) return;
+            try {
+                var ac = AmongUsClient.Instance;
+                if (ac == null) return;
+                var w = UCRpc.Begin(ColdCaseHandshake.RpcId);
+                w.Write(SubThrow);
+                w.Write(target.x); w.Write(target.y);
+                ac.FinishRpcImmediately(w);
+            } catch (Exception e) { WinterExtras.LogOnce("snowball send", e); }
+        }
+
+        private static void OnThrow(MessageReader r, PlayerControl sender) {
+            float x = r.ReadSingle(), y = r.ReadSingle();
+            if (sender == null) return;
+            if (float.IsNaN(x) || float.IsNaN(y) || float.IsInfinity(x) || float.IsInfinity(y)) return;
+            if (Active()) { Spawn(sender, new Vector2(x, y)); return; }
+            // in a round only somebody with a Snowball Pocket throws, and only as often as it has snowballs
+            if (RoundMode() && CookieWinter.UseCharge(sender.PlayerId)) Spawn(sender, new Vector2(x, y));
+        }
+
+        private static void Spawn(PlayerControl thrower, Vector2 target) {
+            if (thrower == null) return;
+            int own = 0;
+            foreach (var b in balls) if (b.Thrower == thrower.PlayerId) own++;
+            if (own >= MaxPerThrower) return;
+            Vector2 from = (Vector2)thrower.transform.position + new Vector2(0f, 0.15f);
+            Vector2 d = target - from;
+            float dist = d.magnitude;
+            if (dist < 0.3f) return;
+            if (dist > Range) { d = d / dist * Range; dist = Range; }
+            var ball = new Ball { Thrower = thrower.PlayerId, From = from, To = from + d, Life = Mathf.Clamp(dist / Speed, 0.25f, 0.95f), Arc = 0.45f + 0.13f * dist };
+            var root = new GameObject("ColdCase_Snowball") { layer = 11 };
+            ball.Root = root.transform;
+            ball.Shadow = Spr(ball.Root, Art.Shadow(), new Color(0f, 0f, 0f, 0.3f), out ball.ShadowSr).transform;
+            ball.Pic = Spr(ball.Root, Art.Ball(), Color.white, out _).transform;
+            balls.Add(ball);
+            Thrown++;
+            Place(ball);
+        }
+
+        private static GameObject Spr(Transform parent, Sprite s, Color c, out SpriteRenderer sr) {
+            var go = new GameObject("s") { layer = 11 };
+            if (parent != null) go.transform.SetParent(parent, false);
+            sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = s; sr.color = c;
+            return go;
+        }
+
+        private static float Height(Ball b, float k) => Mathf.Sin(Mathf.PI * k) * b.Arc + 0.35f * (1f - k);
+
+        private static void Place(Ball b) {
+            float k = Mathf.Clamp01(b.Age / b.Life);
+            Vector2 g = Vector2.Lerp(b.From, b.To, k);
+            float h = Height(b, k);
+            // in front of everything that stands on the floor; the shadow stays on it
+            b.Shadow.position = new Vector3(g.x, g.y - 0.3f, g.y / 1000f + 0.0005f);
+            float ss = Mathf.Lerp(1f, 0.6f, Mathf.Clamp01(h / 1.4f));
+            b.Shadow.localScale = new Vector3(ss, ss, 1f);
+            b.Pic.position = new Vector3(g.x, g.y + h, -1f);
+            b.Pic.localEulerAngles = new Vector3(0f, 0f, b.Age * 420f);
+        }
+
+        private static void Fly(float dt) {
+            for (int i = balls.Count - 1; i >= 0; i--) {
+                var b = balls[i];
+                b.Age += dt;
+                float k = b.Age / b.Life;
+                Vector2 g = Vector2.Lerp(b.From, b.To, Mathf.Clamp01(k));
+                PlayerControl hit = null;
+                if (Height(b, Mathf.Clamp01(k)) < 0.6f && k > 0.12f) {
+                    try {
+                        foreach (var p in PlayerControl.AllPlayerControls) {
+                            if (p == null || p.PlayerId == b.Thrower || p.Data == null || p.Data.IsDead || p.Data.Disconnected || (roundNow && p.inVent)) continue;
+                            if (Vector2.Distance(p.transform.position, g) <= HitRadius) { hit = p; break; }
+                        }
+                    } catch { }
+                }
+                if (hit != null || k >= 1f) {
+                    Vector2 at = hit != null ? (Vector2)hit.transform.position + new Vector2(0f, 0.1f) : b.To + new Vector2(0f, -0.25f);
+                    Burst(at, hit != null);
+                    if (hit != null) { white[hit.PlayerId] = Time.time + WhiteTime; nextWhite = 0f; Hits++; if (roundNow) CookieWinter.OnBallHit(hit); }
+                    if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
+                    balls.RemoveAt(i);
+                    continue;
+                }
+                Place(b);
+            }
+            for (int i = bits.Count - 1; i >= 0; i--) {
+                var p = bits[i];
+                p.Age += dt;
+                if (p.Age >= p.Life || p.T == null) {
+                    if (p.T != null) UnityEngine.Object.Destroy(p.T.gameObject);
+                    bits.RemoveAt(i);
+                    continue;
+                }
+                float k = p.Age / p.Life;
+                if (p.Flat) {
+                    p.Sr.color = new Color(1f, 1f, 1f, 0.9f * (1f - k * k));
+                    continue;
+                }
+                if (!p.Drift) p.Vel.y -= 5f * dt;                              // breath drifts, snow falls
+                p.T.position += (Vector3)(p.Vel * dt);
+                float s = p.Size * (1f - 0.6f * k);
+                p.T.localScale = new Vector3(s, s, 1f);
+                p.Sr.color = new Color(p.Tint.r, p.Tint.g, p.Tint.b, 1f - k);
+            }
+            for (int i = drops.Count - 1; i >= 0; i--) {
+                var d = drops[i];
+                d.Age += dt;
+                PlayerControl p = null;
+                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(d.Target) : null; p = info != null ? info.Object : null; } catch { }
+                bool gone = p == null || p.Data == null || p.Data.IsDead || d.Root == null;
+                if (gone || d.Age >= d.Life) {
+                    if (!gone) {
+                        Burst((Vector2)p.transform.position + new Vector2(0f, 0.1f), true);
+                        white[d.Target] = Time.time + d.White; nextWhite = 0f; Hits++;
+                    }
+                    if (d.Root != null) UnityEngine.Object.Destroy(d.Root.gameObject);
+                    drops.RemoveAt(i);
+                    continue;
+                }
+                float k = d.Age / d.Life;
+                Vector3 at = p.transform.position;
+                d.Shadow.position = new Vector3(at.x, at.y - 0.3f, at.y / 1000f + 0.0005f);
+                float ss = Mathf.Lerp(0.5f, 1.5f, k);
+                d.Shadow.localScale = new Vector3(ss, ss, 1f);
+                d.Pic.position = new Vector3(at.x, at.y + 0.3f + 3.4f * (1f - k * k), -1f);
+                d.Pic.localEulerAngles = new Vector3(0f, 0f, d.Age * 300f);
+            }
+        }
+
+        // ---------------------------------------------------------------- for the cookies' winter effects
+        /// <summary>This player is covered in snow for a while (every client paints it itself).</summary>
+        internal static void WhitenFor(byte pid, float seconds) { white[pid] = Time.time + seconds; nextWhite = 0f; }
+
+        /// <summary>A few drifting puffs (Frost Breath).</summary>
+        internal static void Puff(Vector2 at, int n, Color tint, float life, float scale = 1f) {
+            for (int i = 0; i < n; i++) {
+                var go = Spr(null, Art.Puff(), tint, out var sr);
+                float size = UnityEngine.Random.Range(0.1f, 0.2f) * scale;
+                go.transform.position = new Vector3(at.x, at.y, -1f);
+                go.transform.localScale = new Vector3(size, size, 1f);
+                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), UnityEngine.Random.Range(0.15f, 0.5f)), Life = life, Size = size, Tint = tint, Drift = true });
+            }
+        }
+
+        /// <summary>A big snowball falls onto this player and lands after fall seconds (Avalanche).</summary>
+        internal static void DropOn(PlayerControl p, float fall, float whiteSeconds) {
+            if (p == null) return;
+            var d = new Drop { Target = p.PlayerId, Life = fall, White = whiteSeconds };
+            var root = new GameObject("ColdCase_SnowDrop") { layer = 11 };
+            d.Root = root.transform;
+            d.Shadow = Spr(d.Root, Art.Shadow(), new Color(0f, 0f, 0f, 0.3f), out _).transform;
+            d.Pic = Spr(d.Root, Art.Ball(), Color.white, out _).transform;
+            d.Pic.localScale = new Vector3(1.9f, 1.9f, 1f);
+            d.Pic.position = new Vector3(p.transform.position.x, p.transform.position.y + 3.7f, -1f);
+            drops.Add(d);
+        }
+
+        private static void Burst(Vector2 at, bool onPlayer) {
+            int n = onPlayer ? 12 : 7;
+            for (int i = 0; i < n; i++) {
+                float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f), v = UnityEngine.Random.Range(0.8f, 2.4f);
+                var go = Spr(null, Art.Puff(), Color.white, out var sr);
+                float size = UnityEngine.Random.Range(0.12f, 0.26f);
+                go.transform.position = new Vector3(at.x, at.y, -1f);
+                go.transform.localScale = new Vector3(size, size, 1f);
+                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = new Vector2(Mathf.Cos(a), Mathf.Sin(a) * 0.8f + 0.6f) * v, Life = UnityEngine.Random.Range(0.35f, 0.6f), Size = size });
+            }
+            if (!onPlayer) {
+                var go = Spr(null, Art.Splat(), Color.white, out var sr);
+                go.transform.position = new Vector3(at.x, at.y, at.y / 1000f + 0.0004f);
+                go.transform.localEulerAngles = new Vector3(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+                float s = UnityEngine.Random.Range(0.8f, 1.1f);
+                go.transform.localScale = new Vector3(s, s * 0.6f, 1f);
+                bits.Add(new Bit { T = go.transform, Sr = sr, Life = 4f, Flat = true });
+            }
+        }
+
+        // White crewmates: colours set again a few times per second (a colour change at the laptop would undo them).
+        private static void Whiten() {
+            if (white.Count == 0 || Time.time < nextWhite) return;
+            nextWhite = Time.time + 0.25f;
+            done.Clear();
+            foreach (var kv in white) {
+                PlayerControl p = null;
+                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(kv.Key) : null; p = info != null ? info.Object : null; } catch { }
+                bool over = Time.time >= kv.Value;
+                if (p != null) Paint(p, !over);
+                if (over || p == null) done.Add(kv.Key);
+            }
+            foreach (byte id in done) white.Remove(id);
+        }
+
+        private static readonly Color SnowBody = new Color(0.95f, 0.97f, 1f);
+
+        private static void Paint(PlayerControl p, bool snow) {
+            try {
+                var body = p.cosmetics != null && p.cosmetics.currentBodySprite != null ? p.cosmetics.currentBodySprite.BodySprite : null;
+                if (body == null) return;
+                if (snow) {
+                    PlayerMaterial.SetColors(SnowBody, body);
+                } else PlayerMaterial.SetColors(p.Data.DefaultOutfit.ColorId, body);
+            } catch { }
+        }
+
+        internal static void Clear() {
+            foreach (var b in balls) if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
+            balls.Clear();
+            foreach (var p in bits) if (p.T != null) UnityEngine.Object.Destroy(p.T.gameObject);
+            bits.Clear();
+            foreach (var d in drops) if (d.Root != null) UnityEngine.Object.Destroy(d.Root.gameObject);
+            drops.Clear();
+            foreach (byte id in white.Keys) {
+                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(id) : null; if (info != null && info.Object != null) Paint(info.Object, false); } catch { }
+            }
+            white.Clear();
+        }
+
+        private static class Art {
+            static readonly Color Line = new Color(0.10f, 0.13f, 0.20f);
+            static readonly Color Snow = new Color(0.96f, 0.98f, 1f);
+            static readonly Color Shade = new Color(0.74f, 0.83f, 0.93f);
+
+            internal static Sprite Ball() {
+                if (ballSprite != null) return ballSprite;
+                var c = new WinterCanvas(0.32f, 0.32f, 256f, 0.16f, 0.16f);
+                c.Shape((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.13f), Snow, Line, 0.024f);
+                c.Fill((x, y) => Mathf.Max(WinterCanvas.Circle(x, y, 0f, 0f, 0.106f), -WinterCanvas.Circle(x, y, -0.03f, 0.03f, 0.115f)), Shade);
+                return ballSprite = c.ToSprite("cc_snowball");
+            }
+
+            internal static Sprite Shadow() {
+                if (shadowSprite != null) return shadowSprite;
+                var c = new WinterCanvas(0.4f, 0.2f, 128f, 0.2f, 0.1f);
+                c.Fill((x, y) => WinterCanvas.Ellipse(x, y, 0f, 0f, 0.13f, 0.045f), Color.white, 0.05f);
+                return shadowSprite = c.ToSprite("cc_snowball_shadow");
+            }
+
+            internal static Sprite Puff() {
+                if (puffSprite != null) return puffSprite;
+                var c = new WinterCanvas(1f, 1f, 64f, 0.5f, 0.5f);
+                c.Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.36f), Snow, 0.12f);
+                return puffSprite = c.ToSprite("cc_snow_puff");
+            }
+
+            // snow left on the floor: a few lumps around the middle
+            internal static Sprite Splat() {
+                if (splatSprite != null) return splatSprite;
+                var c = new WinterCanvas(0.8f, 0.8f, 160f, 0.4f, 0.4f);
+                var rnd = new System.Random(11);
+                var lumps = new List<(float x, float y, float r)> { (0f, 0f, 0.17f) };
+                for (int i = 0; i < 9; i++) {
+                    float a = i / 9f * Mathf.PI * 2f + (float)rnd.NextDouble() * 0.5f, d = 0.13f + (float)rnd.NextDouble() * 0.12f;
+                    lumps.Add((Mathf.Cos(a) * d, Mathf.Sin(a) * d, 0.05f + (float)rnd.NextDouble() * 0.06f));
+                }
+                float Sdf(float x, float y) { float m = 9f; foreach (var l in lumps) m = Mathf.Min(m, WinterCanvas.Circle(x, y, l.x, l.y, l.r)); return m; }
+                c.Fill((x, y) => Sdf(x, y) - 0.012f, new Color(0.62f, 0.72f, 0.84f, 0.9f));
+                c.Fill(Sdf, Snow);
+                return splatSprite = c.ToSprite("cc_snow_splat");
+            }
+        }
+    }
+}

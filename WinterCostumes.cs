@@ -1373,7 +1373,8 @@ namespace UnknownsColdCase {
         // "walk:x,y;x,y;..." = a walk through any Atlas map: the player is put on each spot in turn and photographed.
         private static readonly string DiagMode = Environment.GetEnvironmentVariable("UC_COLDCASE_DIAG") ?? "";
         private static readonly bool DiagOn = DiagMode == "1" || DiagMode == "map" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal)
-                                             || DiagMode.StartsWith("walk:", StringComparison.Ordinal);
+                                             || DiagMode.StartsWith("walk:", StringComparison.Ordinal)
+                                             || DiagMode.StartsWith("extras", StringComparison.Ordinal);   // steps in WinterExtrasDiag
         private static bool diagHideHat;
         private static string diagRectTag;
         private static float diagWalk;
@@ -1494,6 +1495,7 @@ namespace UnknownsColdCase {
             var steps = new List<(float, Action)>();
             void Add(float wait, Action act) => steps.Add((wait, act));
             var worn = Costumes.Where(c => c.HatId != null).ToList();
+            if (DiagMode.StartsWith("extras", StringComparison.Ordinal)) { diagSteps = steps; return; }   // WinterExtrasDiag runs the test
             if (DiagMode.StartsWith("walk:", StringComparison.Ordinal)) {
                 var spots = new List<Vector2>();
                 foreach (var part in DiagMode.Substring(5).Split(';', StringSplitOptions.RemoveEmptyEntries)) {

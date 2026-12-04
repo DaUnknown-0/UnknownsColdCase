@@ -194,6 +194,7 @@ def place_consoles(walk, rms, doors, obst):
             placed[k] = (round(best.x, 2), round(best.y, 2))
         taken.extend(chosen)
     placed.update(L.FIXED)
+    placed.update(getattr(L, "TASK_REWORK", {}))     # Task-Umzuege 12/2026: zuletzt, die Verteilung oben bleibt unveraendert
     return placed
 
 

@@ -34,8 +34,10 @@
         <!-- Hollowmere im Winter (tools/winter_manor.py): eingeschneiter Boden, Objekte mit Schneekappen, Konsolen, Minispiele.
              Flache Namen wie bei Hollowmere (Atlas sucht "<Namensraum>.villa_floor_<i>.jpg" usw.). -->
         <EmbeddedResource Include="Resources\wmanor\*" LogicalName="UnknownsColdCase.Resources.wmanor.%(Filename)%(Extension)" />
-        <!-- Winter pets (Assets/Branding/winter_pets, rendered in Blender), handed to Forgotten Fixes' pet tab (WinterPets.cs). -->
+        <!-- Winter pets (Assets/Branding/winter_pets_h3, drawn by MiniMax H3-Image), handed to Forgotten Fixes' pet tab (WinterPets.cs). -->
         <EmbeddedResource Include="Resources\pets\*" LogicalName="UnknownsColdCase.Resources.pets.%(Filename)%(Extension)" />
+        <!-- Christmas Cookies: cookie pictures, the eater's card and the menu icon (tools/cookie_art.py draws them) -->
+        <EmbeddedResource Include="Resources\cookies\*.png" LogicalName="UnknownsColdCase.Resources.cookies.%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- DLL locations: default to the local builds, overridable via -p:TheOtherRolesDll=... / -p:UnknownsCollectionDll=... -->
