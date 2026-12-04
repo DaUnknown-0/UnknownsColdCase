@@ -10675,8 +10675,8 @@
    13.85
   ],
   "Admin/UploadDataConsole/0": [
-   -7.45,
-   10.99
+   -4.45,
+   -13.9
   ],
   "Cafeteria/DataConsole/2": [
    -1.54,
@@ -10767,16 +10767,16 @@
    -9.75
   ],
   "Nav/FixWiringConsole/3": [
-   19.94,
-   -13.85
+   -9.8,
+   -13.95
   ],
   "Nav/StabilizeSteeringConsole/0": [
    13.6,
    -13.85
   ],
   "Nav/UploadDataConsole/0": [
-   20.85,
-   -11.43
+   -20.85,
+   11.2
   ],
   "Reactor/LowerHandConsole/1": [
    3.6,
@@ -10811,12 +10811,12 @@
    13.85
   ],
   "Storage/AirlockConsole/0": [
-   12.37,
+   11.15,
    -5.05
   ],
   "Storage/FixWiringConsole/1": [
-   11.15,
-   -5.05
+   11.4,
+   -7.9
   ],
   "Storage/gasCanConsole/0": [
    13.85,
@@ -11214,17 +11214,17 @@
  ],
  "taskNames": {
   "FixWiring": "Untangle the Fairy Lights",
-  "SwipeCard": "Stamp the Market Permit",
+  "SwipeCard": "Pay the Stall Rent",
   "CalibrateDistributor": "Tune the Substation",
   "ChartCourse": "Set the Timetable",
   "CleanO2Filter": "Clear the Ice Hole",
-  "DivertPower": "Route the Power",
+  "DivertPower": "Swap the Stall Fuse",
   "PrimeShields": "Light the Church Candles",
   "StabilizeSteering": "Switch the Points",
   "UnlockManifolds": "Wind the Clockwork",
   "UploadData": "Send a Telegram",
   "AlignEngineOutput": "Stir the Mulled Wine",
-  "ClearAsteroids": "Shovel the Ring Road",
+  "ClearAsteroids": "Shoo the Crows",
   "EmptyGarbage": "Take Out the Trash",
   "FuelEngines": "Stoke the Oven",
   "InspectSample": "Taste the Gingerbread",
@@ -11235,7 +11235,48 @@
   "FixLights": "Lights Out",
   "FixComms": "Telegraph Down"
  },
- "customTasks": {},
- "taskArt": {},
- "taskText": {}
+ "customTasks": {
+  "FixWiring": "light",
+  "SwipeCard": "till",
+  "CalibrateDistributor": "climate",
+  "CleanO2Filter": "grate",
+  "DivertPower": "fuse",
+  "PrimeShields": "lanterns",
+  "UnlockManifolds": "valves",
+  "ClearAsteroids": "moths",
+  "EmptyGarbage": "popcorn",
+  "FuelEngines": "refuel",
+  "InspectSample": "pigment"
+ },
+ "taskArt": {
+  "task_museum_panel.png": "task_krampus_panel.png",
+  "task_shop_panel.png": "task_krampus_panel.png",
+  "task_steel_panel.png": "task_krampus_panel.png",
+  "task_ui_plaque.png": "task_ui_plaque_krampus.png",
+  "task_wald_panel.png": "task_krampus_panel.png",
+  "task_gallery.png": "task_krampus_market.png",
+  "grate:task_trash_leaves.png": "task_krampus_icechunk.png",
+  "lanterns:task_dock_night.png": "task_krampus_church.png",
+  "moths:task_jar.png": "task_krampus_sack.png",
+  "moths:task_moth.png": "task_krampus_crow.png",
+  "pigment:task_vial.png": "task_krampus_gingerbread.png"
+ },
+ "taskText": {
+  "climate:HUMIDITY": "LOAD",
+  "climate:LIGHT": "PHASE",
+  "climate:TEMP": "VOLTS",
+  "fuse:SPARE": "SPARE",
+  "grate:BUCKET": "BUCKET",
+  "lanterns:STRIKE A MATCH": "STRIKE A MATCH",
+  "lanterns:WIND": "DRAFT",
+  "pigment:REF": "RECIPE",
+  "pigment:START": "TASTE",
+  "popcorn:FOOD": "FOOD",
+  "popcorn:HOLD THE LEVER": "HOLD THE LEVER",
+  "popcorn:PAPER": "PAPER",
+  "popcorn:RECYCLING": "RECYCLING",
+  "refuel:HOLD": "HOLD",
+  "till:TOTAL": "RENT DUE",
+  "pigment:INSERT SAMPLES": "PICK THE GINGERBREAD"
+ }
 }

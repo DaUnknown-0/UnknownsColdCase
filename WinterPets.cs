@@ -3,7 +3,7 @@
 
 /*
  * WinterPets - the winter pets (Mini Reindeer, Scarf Penguin, Gingerbread Man, Mini Krampus; User 06.11.: "alle neuen Haustiere
- * bis auf Fledermaus und Bit in die Weihnachts-Mod"). Rendered in Blender (Assets/Branding/winter_pets), embedded here.
+ * bis auf Fledermaus und Bit in die Weihnachts-Mod"). Drawn by MiniMax H3-Image (01.12., Assets/Branding/winter_pets_h3/make_h3_pets.py; the Blender sheets from Assets/Branding/winter_pets are in git history), embedded here.
  *
  * Forgotten Fixes (UsefulTORStuff) owns the pet tab (UTSPets). It reads pets of other mods from the AppDomain key
  * "UTSPets.External": object[] of object[] { key, name, sheet PNG, layout JSON (cell, cols, idle, walk, fps, height, drop),

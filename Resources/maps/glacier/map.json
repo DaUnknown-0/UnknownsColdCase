@@ -11962,8 +11962,8 @@
    13.42
   ],
   "Comms/FixCommsConsole/0": [
-   20.2,
-   7.6
+   5.55,
+   10.2
   ],
   "Comms/UploadDataConsole/1": [
    11.45,
@@ -11979,11 +11979,11 @@
   ],
   "Electrical/FixWiringConsole/0": [
    20.45,
-   -3.95
+   -2.35
   ],
   "Electrical/SwitchConsole/0": [
-   20.2,
-   -2.6
+   20.45,
+   -3.95
   ],
   "Electrical/UploadDataConsole/0": [
    18.94,
@@ -12022,8 +12022,8 @@
    -7.96
   ],
   "MedBay/MedScanner/0": [
-   -5.8,
-   -7.4
+   -5.55,
+   -8.9
   ],
   "Nav/ChartCourseConsole/0": [
    15.52,
@@ -12034,16 +12034,16 @@
    13.45
   ],
   "Nav/FixWiringConsole/3": [
-   13.55,
-   13.0
+   -6.85,
+   -7.05
   ],
   "Nav/StabilizeSteeringConsole/0": [
    16.2,
    6.55
   ],
   "Nav/UploadDataConsole/0": [
-   13.55,
-   10.87
+   20.45,
+   1.3
   ],
   "Reactor/LowerHandConsole/1": [
    19.6,
@@ -12078,8 +12078,8 @@
    -8.1
   ],
   "Storage/AirlockConsole/0": [
-   -9.39,
-   -12.45
+   -7.6,
+   -13.5
   ],
   "Storage/FixWiringConsole/1": [
    -10.45,
@@ -12497,12 +12497,12 @@
   "ChartCourse": "Aim the Telescope",
   "CleanO2Filter": "Clear the Snow Grates",
   "DivertPower": "Route the Power",
-  "PrimeShields": "Smooth the Ice",
+  "PrimeShields": "Light the Slope Torches",
   "StabilizeSteering": "Steady the Gondola",
   "UnlockManifolds": "Release the Cable Brakes",
   "UploadData": "Upload the Weather Data",
-  "AlignEngineOutput": "Tap the Keg",
-  "ClearAsteroids": "Aim the Snow Cannons",
+  "AlignEngineOutput": "Balance the Bullwheel",
+  "ClearAsteroids": "Count the Mountain Wildlife",
   "EmptyGarbage": "Take Out the Trash",
   "FuelEngines": "Stoke the Stove",
   "InspectSample": "Check the Snow Sample",
@@ -12513,7 +12513,63 @@
   "FixLights": "Blackout",
   "FixComms": "Frozen Antenna"
  },
- "customTasks": {},
- "taskArt": {},
- "taskText": {}
+ "customTasks": {
+  "FixWiring": "splice",
+  "SwipeCard": "timecard",
+  "CalibrateDistributor": "generator",
+  "ChartCourse": "constellation",
+  "CleanO2Filter": "grate",
+  "DivertPower": "route",
+  "PrimeShields": "lanterns",
+  "UnlockManifolds": "valves",
+  "UploadData": "audio",
+  "AlignEngineOutput": "flywheel",
+  "ClearAsteroids": "census",
+  "EmptyGarbage": "compost",
+  "FuelEngines": "refuel",
+  "InspectSample": "water"
+ },
+ "taskArt": {
+  "task_museum_panel.png": "task_glacier_panel.png",
+  "task_steel_panel.png": "task_glacier_panel.png",
+  "task_ui_plaque.png": "task_ui_plaque_glacier.png",
+  "task_wald_panel.png": "task_glacier_panel.png",
+  "audio:task_icon_dino.png": "task_glacier_icon_sun.png",
+  "audio:task_icon_gem.png": "task_glacier_icon_fog.png",
+  "audio:task_icon_mummy.png": "task_glacier_icon_snow.png",
+  "audio:task_icon_painting.png": "task_glacier_icon_wind.png",
+  "audio:task_icon_planet.png": "task_glacier_icon_storm.png",
+  "census:task_clearing.png": "task_glacier_alpine_meadow.png",
+  "grate:task_trash_leaves.png": "task_glacier_snowclump.png",
+  "grate:task_trash_twig.png": "task_glacier_icicle.png",
+  "lanterns:task_dock_night.png": "task_glacier_slope_night.png"
+ },
+ "taskText": {
+  "audio:DOCK THE AUDIO GUIDE": "DOCK THE DATA LOGGER",
+  "audio:DOWNLOADING": "LOGGING",
+  "audio:EXHIBIT": "FORECAST",
+  "audio:TRACK 1": "STATION 1",
+  "audio:TRACK 2": "STATION 2",
+  "audio:TRACK 3": "STATION 3",
+  "compost:COMPOST": "COMPOST",
+  "compost:HOLD THE LEVER": "HOLD THE LEVER",
+  "compost:PACKAGING": "PACKAGING",
+  "flywheel:FLYWHEEL": "BULLWHEEL",
+  "generator:CHOKE": "CHOKE",
+  "grate:BUCKET": "BUCKET",
+  "lanterns:STRIKE A MATCH": "STRIKE A MATCH",
+  "lanterns:WIND": "WIND",
+  "refuel:HOLD": "HOLD",
+  "timecard:FORESTER": "INSTRUCTOR",
+  "timecard:HIKER": "HIKER",
+  "timecard:KEEPER": "LIFTIE",
+  "timecard:PUNCH": "VALIDATE",
+  "timecard:RANGER": "SKIER",
+  "timecard:SCOUT": "BOARDER",
+  "timecard:TAKE YOUR CARD": "TAKE YOUR SKI PASS",
+  "timecard:TRACKER": "GUIDE",
+  "timecard:WARDEN": "PATROLLER",
+  "water:REF": "REF",
+  "water:START": "MELT"
+ }
 }

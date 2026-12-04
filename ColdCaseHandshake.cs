@@ -13,7 +13,10 @@
  *    a guest without the mod just does not see them.
  *
  * RPC module byte 246 on UC's channel 230 (see ID-Registry.md): Sub 0 hello [major][minor][build][revision][packs],
- * Sub 1 reload the online costume list (only from the mod author, ColdCaseOwner).
+ * Sub 1 reload the online costume list (only from the mod author, ColdCaseOwner). Subs from 10 belong to the winter
+ * features (Subs table below): 10 snowball throw (WinterSnowballs), 20-23 Krampus event (WinterKrampus: appear, move,
+ * gone, caught), 40-59 Christmas Cookies (WinterCookies.SubBase + the cookies' own sub numbers; 54 = St. Nicholas
+ * boot open request, WinterBoots).
  */
 
 using System;
@@ -39,6 +42,10 @@ namespace UnknownsColdCase {
         /// <summary>Features that need Cold Case on every client (a winter map is picked, ...). Any true blocks the start
         /// while somebody lacks the mod.</summary>
         internal static readonly List<Func<bool>> GameplayFeatures = new();
+
+        /// <summary>Receivers of the winter features (WinterSnowballs, ...): sub byte -> handler(reader, sender). The sender is
+        /// the owner of the object the message arrived on, never a field of the payload.</summary>
+        internal static readonly Dictionary<byte, Action<MessageReader, PlayerControl>> Subs = new();
 
         // Always four parts like a received hello: Version.Parse("0.1.0") has Revision -1 and never equals 0.1.0.0.
         private static readonly Version Local = new(ColdCasePlugin.Version.Major, ColdCasePlugin.Version.Minor,
@@ -85,6 +92,7 @@ namespace UnknownsColdCase {
         private static void Handle(MessageReader r) {
             try {
                 byte sub = r.ReadByte();
+                if (Subs.TryGetValue(sub, out var feature)) { feature(r, UCRpc.Sender); return; }
                 if (sub == SubReloadCostumes) {
                     var from = UCRpc.Sender;
                     if (ColdCaseOwner.Is(from)) ColdCaseExtraCostumes.Refresh(true, "/loadwinter by " + (from.Data?.PlayerName ?? "?"));
@@ -125,6 +133,16 @@ namespace UnknownsColdCase {
         /// <summary>UC's check plus this one.</summary>
         internal static bool Ready() {
             try { return TeslaVersionHandshake.EveryoneHasMod() && EveryoneHasColdCase(); } catch { return false; }
+        }
+
+        /// <summary>The host runs Cold Case (true for the host itself and in freeplay). Features with an effect on the
+        /// round only run then: without the mod on the host their options are not the host's.</summary>
+        internal static bool HostHasColdCase() {
+            try {
+                var ac = AmongUsClient.Instance;
+                if (ac == null) return false;
+                return ac.AmHost || FreePlay() || peers.ContainsKey(ac.HostId);
+            } catch { return false; }
         }
 
         private static List<string> Missing() {

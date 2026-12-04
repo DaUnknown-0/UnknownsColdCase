@@ -105,6 +105,7 @@ internal static class WinterManor
     {
         { "task_museum_panel.png", "task_villa_panel.png" }, { "task_wald_panel.png", "task_villa_panel.png" },
         { "task_shop_panel.png", "task_villa_panel.png" }, { "task_steel_panel.png", "task_villa_machine.png" },
+        { "task_ui_plaque.png", "task_ui_plaque_wmanor.png" },      // Titelschild der gemeinsamen Rueckmeldung (04.12.)
         { "dust:task_museum_dino.png", "task_villa_flue.png" }, { "dust:task_museum_dust.png", "task_villa_soot.png" },
         { "dust:task_brush.png", "task_villa_brush.png" },
         { "moths:task_gallery.png", "task_villa_window.png" }, { "moths:task_moth.png", "task_villa_bat.png" },
@@ -161,7 +162,7 @@ internal static class WinterManor
         { "audio:TRACK 1", "REEL 1" }, { "audio:TRACK 2", "REEL 2" }, { "audio:TRACK 3", "REEL 3" },
         { "bins:PAPER", "SCRIPTS" }, { "bins:GLASS", "BOTTLES" }, { "bins:OTHER", "PROPS" },
         { "climate:TEMP", "KEY" }, { "climate:HUMIDITY", "FILL" }, { "climate:LIGHT", "BACK" },
-        { "waterworks:PLAN", "FLUE" },
+        { "waterworks:PLAN", "FLUE" }, { "lanterns:LIGHT THE LANTERNS", "LIGHT THE CANDLES" },
         { "watering:HOLD ON EACH ONE", "WATER EACH PLANT" }, { "watering:DONE", "ALL WATERED" },
         { "roast:HOLD ON EACH ONE", "TOAST EACH ONE" }, { "roast:DONE", "PERFECTLY GOLDEN" },
         { "lunch:PAPER", "FOOD" }, { "lunch:GLASS", "DRINKS" }, { "lunch:OTHER", "TRASH" },
