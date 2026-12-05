@@ -33,6 +33,7 @@ sys.path.insert(0, str(PROJECT.parent / "UnknownsAtlas" / "tools"))
 sys.path.insert(0, str(HERE))
 import map_labels  # noqa: E402  (aus Atlas)
 import museum_art as A  # noqa: E402  (pack, shape_bounds)
+import keep_foreign  # noqa: E402  Signatur-Tasks (map.json "foreignTasks", Assets/TaskRework/signature_tasks.py) ueberleben den Lauf
 import hashlib  # noqa: E402
 from PIL import ImageFilter  # noqa: E402
 
@@ -547,6 +548,22 @@ def collision_fields(ctx):
     }
 
 
+def keep_task_plan(path, data):
+    """Minispiel-Zuordnung einer vorhandenen Kartendatei behalten: customTasks, taskArt, taskText und die Namen der
+    Tasks mit eigenem Minispiel. Sonst schaltete jeder Generatorlauf die Minispiele der Karte wieder ab."""
+    if not path.exists():
+        return
+    old = json.loads(path.read_text(encoding="utf-8"))
+    for k in ("customTasks", "taskArt", "taskText", "taskFx"):
+        if old.get(k):
+            data[k] = old[k]
+    names = dict(data.get("taskNames") or {})
+    for t in old.get("customTasks") or {}:
+        if t in (old.get("taskNames") or {}):
+            names[t] = old["taskNames"][t]
+    data["taskNames"] = names
+
+
 def emit(ctx, tiles, ppm, props, console_sprites=None):
     rms, consoles = ctx.rooms, ctx.consoles
     vert, hori = park_doors(*door_slots(ctx.doors))
@@ -579,6 +596,8 @@ def emit(ctx, tiles, ppm, props, console_sprites=None):
         "taskNames": L.TASK_NAMES,
         "customTasks": {}, "taskArt": {}, "taskText": {},
     }
+    keep_task_plan(OUT / "map.json", data)
+    keep_foreign.restore(_FOREIGN, data)
     (OUT / "map.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     print(f"map.json: rooms {len(rms)}, doors {len(vert)}V/{len(hori)}H, consoles {len(consoles)}, vents {len(L.VENTS)}, "
           f"hallways {len(data['hallways'])}, props {len(props)}")
@@ -627,11 +646,16 @@ def preview(ctx):
     print(PREVIEW / "preview.png", im.size)
 
 
+_FOREIGN = None        # Schnappschuss der Signatur-Tasks (keep_foreign), aus main
+
+
 def main(argv):
+    global _FOREIGN
     names = [a for a in argv if not a.startswith("--")]
     if not names:
         raise SystemExit("usage: gen_winter_map.py <glacier|krampusmarket> [--fast]")
     setup(names[0])
+    _FOREIGN = keep_foreign.snapshot_or_none(OUT / "map.json", OUT)
     ppm = 24 if "--fast" in argv else (ART_PPM if getattr(L, "ART", None) else FLOOR_PPM)
     walk, outdoor, shells, doors = build()
     rms = rooms(walk)

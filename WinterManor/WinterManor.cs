@@ -83,7 +83,37 @@ internal static class WinterManor
             ["Nav/StabilizeSteeringConsole/0"] = new[] { -0.55f, -0.53f, 0.6f, 0.2f },
         });
         d.World = new WinterManorWorld();
+        AddTaskFx(d);
         return d;
+    }
+
+    // Welt-Effekte der sichtbaren Tasks (Beweis fuer andere Spieler, AtlasWorldFx). Feld und Typ gibt es erst ab dem
+    // Atlas mit TaskFx, daher per Reflection; aelteres Atlas: Feld fehlt, nichts passiert.
+    private static void AddTaskFx(AtlasMapDef d)
+    {
+        try
+        {
+            var dict = typeof(AtlasMapDef).GetField("TaskFx")?.GetValue(d) as System.Collections.IDictionary;
+            var type = typeof(AtlasMapDef).Assembly.GetType("UnknownsAtlas.AtlasTaskFx");
+            if (dict == null || type == null) return;
+            void Add(TaskTypes task, string kind, string art, int count, float scale, float time, float spread, float dy, Color? color = null)
+            {
+                var fx = System.Activator.CreateInstance(type);
+                type.GetField("Kind").SetValue(fx, kind);
+                type.GetField("Art").SetValue(fx, art);
+                type.GetField("Count").SetValue(fx, count);
+                type.GetField("Scale").SetValue(fx, scale);
+                type.GetField("Time").SetValue(fx, time);
+                type.GetField("Spread").SetValue(fx, spread);
+                type.GetField("Dy").SetValue(fx, dy);
+                if (color.HasValue) type.GetField("Color").SetValue(fx, color.Value);
+                dict[task] = fx;
+            }
+            Add(TaskTypes.PrimeShields, "lamps", "task_fx_flame.png", 4, 0.35f, 6f, 0.4f, 1.0f);                 // Light the Advent Candles
+            Add(TaskTypes.ClearAsteroids, "burst", "task_villa_bat.png", 4, 0.45f, 1.4f, 2.0f, 0.7f);            // Shoo the Crows
+            Add(TaskTypes.EmptyGarbage, "burst", "task_fx_paper.png", 6, 0.5f, 1.2f, 1.2f, 0.6f);                // Take Out the Wrapping Paper
+        }
+        catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Manor] task effects: {e.Message}"); }
     }
 
     private static Dictionary<TaskTypes, string> CustomTasks() => new()
