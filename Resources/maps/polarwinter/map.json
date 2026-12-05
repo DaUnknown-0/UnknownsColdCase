@@ -5119,6 +5119,26 @@
    "h": 372,
    "pivotX": 0.5,
    "pivotY": 0.1505
+  },
+  {
+   "key": "Storage/SortRecords/0",
+   "atlas": 2,
+   "x": 4,
+   "y": 4,
+   "w": 198,
+   "h": 250,
+   "pivotX": 0.5,
+   "pivotY": 0.0
+  },
+  {
+   "key": "LifeSupp/MakeBurger/0",
+   "atlas": 2,
+   "x": 206,
+   "y": 4,
+   "w": 192,
+   "h": 227,
+   "pivotX": 0.5,
+   "pivotY": 0.0
   }
  ],
  "noFadeKinds": [
@@ -5311,6 +5331,14 @@
   "Weapons/WeaponConsole/0": [
    27.8,
    1.3
+  ],
+  "Storage/SortRecords/0": [
+   -17.4,
+   2.2
+  ],
+  "LifeSupp/MakeBurger/0": [
+   -7.8,
+   -5.2
   ]
  },
  "emergencyButton": [
@@ -6234,28 +6262,59 @@
   "ResetReactor": "Boiler Overpressure",
   "RestoreOxy": "Smoke in the Cars",
   "FixLights": "Blown Dynamo",
-  "FixComms": "Telegraph Down"
+  "FixComms": "Telegraph Down",
+  "SortRecords": "Sort the Christmas Mail",
+  "MakeBurger": "Cook the Christmas Dinner"
  },
  "customTasks": {
   "FixWiring": "light",
   "SwipeCard": "timecard",
   "CalibrateDistributor": "climate",
+  "ChartCourse": "patrol",
+  "CleanO2Filter": "dust",
   "DivertPower": "route",
+  "PrimeShields": "lanterns",
+  "StabilizeSteering": "projector",
   "UnlockManifolds": "valves",
+  "UploadData": "audio",
   "AlignEngineOutput": "flywheel",
+  "ClearAsteroids": "census",
   "EmptyGarbage": "bins",
   "FuelEngines": "refuel",
   "InspectSample": "pigment",
-  "StartReactor": "pump"
+  "StartReactor": "pump",
+  "FixLights": "fusebox",
+  "FixComms": "antenna"
  },
  "taskArt": {
   "task_wald_panel.png": "task_train_panel.png",
   "task_museum_panel.png": "task_train_panel.png",
   "task_steel_panel.png": "task_train_panel.png",
   "task_ui_plaque.png": "task_ui_plaque_polarwinter.png",
-  "pigment:task_vial.png": "task_polarwinter_cookie.png"
+  "antenna:task_dish.png": "task_train_crossarm.png",
+  "audio:task_audioguide.png": "task_train_telegram.png",
+  "audio:task_icon_dino.png": "task_train_icon_mountain.png",
+  "audio:task_icon_gem.png": "task_train_icon_mine.png",
+  "audio:task_icon_mummy.png": "task_train_icon_harbor.png",
+  "audio:task_icon_painting.png": "task_train_icon_lake.png",
+  "audio:task_icon_planet.png": "task_train_icon_city.png",
+  "census:task_clearing.png": "task_train_trackbg.png",
+  "dust:task_museum_dino.png": "task_train_hood.png",
+  "patrol:task_trailmap.png": "task_train_railmap.png",
+  "projector:task_sky.png": "task_train_headlamp_view.png",
+  "pigment:task_vial.png": "task_polarwinter_cookie.png",
+  "lanterns:task_dock_night.png": "task_polarwinter_windows.png"
  },
  "taskText": {
+  "antenna:AZIMUTH": "LINE",
+  "antenna:FREQ": "TONE",
+  "antenna:SIGNAL": "SIGNAL",
+  "audio:DOCK THE AUDIO GUIDE": "FEED IN THE TELEGRAM",
+  "audio:DOWNLOADING": "KEYING",
+  "audio:EXHIBIT": "ADDRESS",
+  "audio:TRACK 1": "LINE 1",
+  "audio:TRACK 2": "LINE 2",
+  "audio:TRACK 3": "LINE 3",
   "bins:GLASS": "BOTTLES",
   "bins:HOLD THE LEVER": "HOLD THE LEVER",
   "bins:OTHER": "SCRAPS",
@@ -6264,8 +6323,13 @@
   "climate:LIGHT": "LAMPS",
   "climate:TEMP": "VOLTS",
   "flywheel:FLYWHEEL": "FLYWHEEL",
+  "fusebox:REPLACE THE BLOWN FUSES": "REPLACE THE BLOWN FUSES",
+  "fusebox:SPARES": "SPARES",
+  "patrol:PATROL ROUTE": "RAIL ROUTE",
   "pigment:REF": "MENU",
   "pigment:START": "TASTE",
+  "projector:COARSE": "COARSE",
+  "projector:FINE": "FINE",
   "refuel:HOLD": "SHOVEL",
   "timecard:FORESTER": "GUARD",
   "timecard:HIKER": "POSTMAN",
@@ -6276,7 +6340,13 @@
   "timecard:TAKE YOUR CARD": "TAKE YOUR PASS",
   "timecard:TRACKER": "COOK",
   "timecard:WARDEN": "STOKER",
-  "pigment:INSERT SAMPLES": "PICK THE COOKIES"
+  "pigment:INSERT SAMPLES": "PICK THE COOKIES",
+  "lanterns:LIGHT THE LANTERNS": "LIGHT THE CANDLES"
+ },
+ "taskFx": {
+  "PrimeShields": {"kind": "lamps", "art": "task_fx_flame.png", "count": 3, "scale": 0.35, "time": 6.0, "spread": 0.45, "dy": 1.0},
+  "ClearAsteroids": {"kind": "burst", "art": "task_fx_snow.png", "count": 5, "scale": 0.6, "time": 1.0, "spread": 1.3, "dy": 0.6},
+  "EmptyGarbage": {"kind": "puff", "art": "task_fx_dust.png", "count": 2, "scale": 0.8, "time": 1.4, "spread": 1.0, "dy": 0.7, "color": "#D8D2C4"}
  },
  "consoleFootprints": {
   "Cafeteria/FixWiringConsole/4": [
@@ -6285,5 +6355,19 @@
    0.16,
    0.5
   ]
- }
+ },
+ "foreignTasks": [
+  {
+   "type": "SortRecords",
+   "ship": 4,
+   "console": "Storage/SortRecords/0",
+   "room": "Storage"
+  },
+  {
+   "type": "MakeBurger",
+   "ship": 4,
+   "console": "LifeSupp/MakeBurger/0",
+   "room": "LifeSupp"
+  }
+ ]
 }

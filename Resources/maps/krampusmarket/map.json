@@ -10658,6 +10658,26 @@
    "h": 138,
    "pivotX": 0.5,
    "pivotY": 0.0522
+  },
+  {
+   "key": "Comms/SortRecords/0",
+   "atlas": 1,
+   "x": 4,
+   "y": 4,
+   "w": 139,
+   "h": 197,
+   "pivotX": 0.5,
+   "pivotY": 0.0
+  },
+  {
+   "key": "Nav/PutAwayPistols/0",
+   "atlas": 1,
+   "x": 147,
+   "y": 4,
+   "w": 139,
+   "h": 199,
+   "pivotX": 0.5,
+   "pivotY": 0.0
   }
  ],
  "noFadeKinds": [],
@@ -10845,6 +10865,14 @@
   "Weapons/WeaponConsole/0": [
    3.329,
    8.038
+  ],
+  "Comms/SortRecords/0": [
+   14.6,
+   12.2
+  ],
+  "Nav/PutAwayPistols/0": [
+   19.2,
+   -10.8
   ]
  },
  "emergencyButton": [
@@ -11220,7 +11248,7 @@
   "CleanO2Filter": "Clear the Ice Hole",
   "DivertPower": "Swap the Stall Fuse",
   "PrimeShields": "Light the Church Candles",
-  "StabilizeSteering": "Switch the Points",
+  "StabilizeSteering": "Spot the Krampus",
   "UnlockManifolds": "Wind the Clockwork",
   "UploadData": "Send a Telegram",
   "AlignEngineOutput": "Stir the Mulled Wine",
@@ -11233,20 +11261,32 @@
   "ResetReactor": "Midnight Strike",
   "RestoreOxy": "Heating Failure",
   "FixLights": "Lights Out",
-  "FixComms": "Telegraph Down"
+  "FixComms": "Market Cam Static",
+  "SortRecords": "Sort the Christmas Mail",
+  "PutAwayPistols": "Punch the Train Tickets"
  },
  "customTasks": {
   "FixWiring": "light",
   "SwipeCard": "till",
   "CalibrateDistributor": "climate",
+  "ChartCourse": "patrol",
   "CleanO2Filter": "grate",
   "DivertPower": "fuse",
   "PrimeShields": "lanterns",
+  "StabilizeSteering": "binoculars",
   "UnlockManifolds": "valves",
+  "UploadData": "trailcam",
+  "AlignEngineOutput": "saw",
   "ClearAsteroids": "moths",
   "EmptyGarbage": "popcorn",
   "FuelEngines": "refuel",
-  "InspectSample": "pigment"
+  "InspectSample": "pigment",
+  "StartReactor": "tomb",
+  "ResetReactor": "alarm",
+  "RestoreOxy": "waterworks",
+  "FixLights": "breakers",
+  "FixComms": "cctv",
+  "PutAwayPistols": "ticketpunch"
  },
  "taskArt": {
   "task_museum_panel.png": "task_krampus_panel.png",
@@ -11255,13 +11295,28 @@
   "task_ui_plaque.png": "task_ui_plaque_krampus.png",
   "task_wald_panel.png": "task_krampus_panel.png",
   "task_gallery.png": "task_krampus_market.png",
+  "binoculars:task_deer.png": "task_krampus_krampus.png",
+  "binoculars:task_panorama.png": "task_krampus_rooftops.png",
   "grate:task_trash_leaves.png": "task_krampus_icechunk.png",
   "lanterns:task_dock_night.png": "task_krampus_church.png",
   "moths:task_jar.png": "task_krampus_sack.png",
   "moths:task_moth.png": "task_krampus_crow.png",
-  "pigment:task_vial.png": "task_krampus_gingerbread.png"
+  "patrol:task_trailmap.png": "task_krampus_trammap.png",
+  "pigment:task_vial.png": "task_krampus_gingerbread.png",
+  "saw:task_propeller.png": "task_krampus_kettle_punch.png",
+  "saw:task_sawblade.png": "task_krampus_kettle_wine.png",
+  "tomb:task_tomb_center.png": "task_krampus_clockcenter.png",
+  "tomb:task_tomb_ring0.png": "task_krampus_clockring0.png",
+  "tomb:task_tomb_ring1.png": "task_krampus_clockring1.png",
+  "tomb:task_tomb_ring2.png": "task_krampus_clockring2.png",
+  "trailcam:task_pc.png": "task_krampus_telegraph.png",
+  "trailcam:task_sdcard.png": "task_krampus_punchtape.png"
  },
  "taskText": {
+  "alarm:TRACK THE PRINT": "FOLLOW THE PENDULUM",
+  "breakers:RESET THE BREAKERS": "RESET THE BREAKERS",
+  "cctv:H-HOLD": "H-HOLD",
+  "cctv:V-HOLD": "V-HOLD",
   "climate:HUMIDITY": "LOAD",
   "climate:LIGHT": "PHASE",
   "climate:TEMP": "VOLTS",
@@ -11269,6 +11324,7 @@
   "grate:BUCKET": "BUCKET",
   "lanterns:STRIKE A MATCH": "STRIKE A MATCH",
   "lanterns:WIND": "DRAFT",
+  "patrol:PATROL ROUTE": "TRAM ROUTE",
   "pigment:REF": "RECIPE",
   "pigment:START": "TASTE",
   "popcorn:FOOD": "FOOD",
@@ -11276,7 +11332,34 @@
   "popcorn:PAPER": "PAPER",
   "popcorn:RECYCLING": "RECYCLING",
   "refuel:HOLD": "HOLD",
+  "saw:OUTBOARD": "HOT PUNCH",
+  "saw:SAW BLADE": "MULLED WINE",
   "till:TOTAL": "RENT DUE",
-  "pigment:INSERT SAMPLES": "PICK THE GINGERBREAD"
- }
+  "trailcam:COPYING": "ENCODING",
+  "trailcam:FIND THE ANIMAL": "FIND THE REINDEER STAMP",
+  "trailcam:INSERT THE SD CARD": "INSERT THE PUNCH TAPE",
+  "waterworks:PLAN": "PLAN",
+  "pigment:INSERT SAMPLES": "PICK THE GINGERBREAD",
+  "ticketpunch:POLARIS EXPRESS": "KRAMPUS LINE",
+  "ticketpunch:STAMP YOUR TICKET": "PUNCH THE TICKETS"
+ },
+ "taskFx": {
+  "PrimeShields": {"kind": "lamps", "art": "task_fx_flame.png", "count": 4, "scale": 0.35, "time": 6.0, "spread": 0.4, "dy": 1.0},
+  "ClearAsteroids": {"kind": "burst", "art": "task_krampus_crow.png", "count": 4, "scale": 0.45, "time": 1.4, "spread": 2.0, "dy": 0.7},
+  "EmptyGarbage": {"kind": "puff", "art": "task_fx_dust.png", "count": 2, "scale": 0.8, "time": 1.4, "spread": 1.0, "dy": 0.7, "color": "#D8D2C4"}
+ },
+ "foreignTasks": [
+  {
+   "type": "SortRecords",
+   "ship": 4,
+   "console": "Comms/SortRecords/0",
+   "room": "Comms"
+  },
+  {
+   "type": "PutAwayPistols",
+   "ship": 4,
+   "console": "Nav/PutAwayPistols/0",
+   "room": "Nav"
+  }
+ ]
 }

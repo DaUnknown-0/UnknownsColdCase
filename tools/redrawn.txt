@@ -1,0 +1,24 @@
+# Grafiken, die nach dem Erzeugen neu gezeichnet wurden. Die Generator-Skripte (gen_tasks.C.save) lassen sie stehen;
+# GEN_FORCE=1 ueberschreibt sie trotzdem. Pfade relativ zum Repo, eine Zeile je Datei.
+Resources/maps/glacier/task_glacier_gondola_view.png
+Resources/maps/krampusmarket/task_krampus_kettle_punch.png
+Resources/maps/krampusmarket/task_krampus_kettle_wine.png
+Resources/maps/krampusmarket/task_krampus_krampus.png
+Resources/maps/krampusmarket/task_krampus_punchtape.png
+Resources/maps/krampusmarket/task_krampus_rooftops.png
+Resources/maps/krampusmarket/task_krampus_telegraph.png
+Resources/maps/polarwinter/task_train_headlamp_view.png
+Resources/maps/polarwinter/task_train_hood.png
+Resources/maps/polarwinter/task_train_icon_city.png
+Resources/maps/polarwinter/task_train_icon_harbor.png
+Resources/maps/polarwinter/task_train_icon_lake.png
+Resources/maps/polarwinter/task_train_icon_mine.png
+Resources/maps/polarwinter/task_train_icon_mountain.png
+Resources/maps/polarwinter/task_train_telegram.png
+tools/signature/glacier/cleantoilet.png
+tools/signature/glacier/polishruby.png
+tools/signature/krampusmarket/putawaypistols.png
+tools/signature/krampusmarket/sortrecords.png
+tools/signature/polarwinter/makeburger.png
+tools/signature/polarwinter/sortrecords.png
+tools/signature/glacier/shieldconsole.png

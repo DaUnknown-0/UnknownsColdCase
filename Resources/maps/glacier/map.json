@@ -11097,16 +11097,6 @@
    "pivotY": 0.0545
   },
   {
-   "key": "Shields/ShieldConsole/0",
-   "atlas": 0,
-   "x": 1457,
-   "y": 645,
-   "w": 117,
-   "h": 114,
-   "pivotX": 0.5,
-   "pivotY": 0.0632
-  },
-  {
    "key": "Storage/AirlockConsole/0",
    "atlas": 0,
    "x": 995,
@@ -11925,6 +11915,36 @@
    "h": 138,
    "pivotX": 0.5,
    "pivotY": 0.0522
+  },
+  {
+   "key": "Cafeteria/CleanToilet/0",
+   "atlas": 1,
+   "x": 4,
+   "y": 4,
+   "w": 180,
+   "h": 163,
+   "pivotX": 0.5,
+   "pivotY": 0.0
+  },
+  {
+   "key": "Comms/PolishRuby/0",
+   "atlas": 1,
+   "x": 188,
+   "y": 4,
+   "w": 139,
+   "h": 211,
+   "pivotX": 0.5,
+   "pivotY": 0.0
+  },
+  {
+   "key": "Shields/ShieldConsole/0",
+   "atlas": 1,
+   "x": 331,
+   "y": 4,
+   "w": 120,
+   "h": 150,
+   "pivotX": 0.5,
+   "pivotY": 0.06
   }
  ],
  "noFadeKinds": [],
@@ -12112,6 +12132,14 @@
   "Weapons/WeaponConsole/0": [
    9.08,
    -7.55
+  ],
+  "Cafeteria/CleanToilet/0": [
+   -1.0,
+   2.3
+  ],
+  "Comms/PolishRuby/0": [
+   9.4,
+   11.0
   ]
  },
  "emergencyButton": [
@@ -12511,7 +12539,9 @@
   "ResetReactor": "Runaway Gondola",
   "RestoreOxy": "Avalanche Warning",
   "FixLights": "Blackout",
-  "FixComms": "Frozen Antenna"
+  "FixComms": "Frozen Antenna",
+  "CleanToilet": "Roast Marshmallows",
+  "PolishRuby": "Read the Weather Station"
  },
  "customTasks": {
   "FixWiring": "splice",
@@ -12521,13 +12551,21 @@
   "CleanO2Filter": "grate",
   "DivertPower": "route",
   "PrimeShields": "lanterns",
+  "StabilizeSteering": "projector",
   "UnlockManifolds": "valves",
   "UploadData": "audio",
   "AlignEngineOutput": "flywheel",
   "ClearAsteroids": "census",
   "EmptyGarbage": "compost",
   "FuelEngines": "refuel",
-  "InspectSample": "water"
+  "InspectSample": "water",
+  "StartReactor": "tomb",
+  "ResetReactor": "alarm",
+  "RestoreOxy": "climatefail",
+  "FixLights": "breakers",
+  "FixComms": "antenna",
+  "CleanToilet": "roast",
+  "PolishRuby": "climate"
  },
  "taskArt": {
   "task_museum_panel.png": "task_glacier_panel.png",
@@ -12542,15 +12580,27 @@
   "census:task_clearing.png": "task_glacier_alpine_meadow.png",
   "grate:task_trash_leaves.png": "task_glacier_snowclump.png",
   "grate:task_trash_twig.png": "task_glacier_icicle.png",
-  "lanterns:task_dock_night.png": "task_glacier_slope_night.png"
+  "lanterns:task_dock_night.png": "task_glacier_slope_night.png",
+  "projector:task_sky.png": "task_glacier_gondola_view.png",
+  "tomb:task_tomb_center.png": "task_glacier_hub.png",
+  "tomb:task_tomb_ring0.png": "task_glacier_gear0.png",
+  "tomb:task_tomb_ring1.png": "task_glacier_gear1.png",
+  "tomb:task_tomb_ring2.png": "task_glacier_gear2.png"
  },
  "taskText": {
+  "alarm:TRACK THE PRINT": "HOLD THE BRAKE ON",
+  "antenna:AZIMUTH": "AZIMUTH",
+  "antenna:FREQ": "FREQ",
+  "antenna:SIGNAL": "SIGNAL",
   "audio:DOCK THE AUDIO GUIDE": "DOCK THE DATA LOGGER",
   "audio:DOWNLOADING": "LOGGING",
   "audio:EXHIBIT": "FORECAST",
   "audio:TRACK 1": "STATION 1",
   "audio:TRACK 2": "STATION 2",
   "audio:TRACK 3": "STATION 3",
+  "breakers:RESET THE BREAKERS": "RESET THE BREAKERS",
+  "climatefail:CLIMATE CONTROL": "AVALANCHE ALARM",
+  "climatefail:SENSOR RESET": "SIREN RESET",
   "compost:COMPOST": "COMPOST",
   "compost:HOLD THE LEVER": "HOLD THE LEVER",
   "compost:PACKAGING": "PACKAGING",
@@ -12559,6 +12609,8 @@
   "grate:BUCKET": "BUCKET",
   "lanterns:STRIKE A MATCH": "STRIKE A MATCH",
   "lanterns:WIND": "WIND",
+  "projector:COARSE": "COARSE",
+  "projector:FINE": "FINE",
   "refuel:HOLD": "HOLD",
   "timecard:FORESTER": "INSTRUCTOR",
   "timecard:HIKER": "HIKER",
@@ -12570,6 +12622,30 @@
   "timecard:TRACKER": "GUIDE",
   "timecard:WARDEN": "PATROLLER",
   "water:REF": "REF",
-  "water:START": "MELT"
- }
+  "water:START": "MELT",
+  "roast:HOLD ON EACH ONE": "TOAST EACH ONE",
+  "roast:DONE": "PERFECTLY GOLDEN",
+  "climate:TEMP": "TEMP",
+  "climate:HUMIDITY": "PRESSURE",
+  "climate:LIGHT": "WIND"
+ },
+ "taskFx": {
+  "PrimeShields": {"kind": "lamps", "art": "task_fx_flame.png", "count": 3, "scale": 0.42, "time": 6.0, "spread": 0.355, "dy": 1.28},
+  "ClearAsteroids": {"kind": "burst", "art": "task_fx_snow.png", "count": 6, "scale": 0.6, "time": 1.1, "spread": 1.6, "dy": 0.6},
+  "EmptyGarbage": {"kind": "puff", "art": "task_fx_dust.png", "count": 2, "scale": 0.8, "time": 1.4, "spread": 1.0, "dy": 0.7}
+ },
+ "foreignTasks": [
+  {
+   "type": "CleanToilet",
+   "ship": 4,
+   "console": "Cafeteria/CleanToilet/0",
+   "room": "Cafeteria"
+  },
+  {
+   "type": "PolishRuby",
+   "ship": 4,
+   "console": "Comms/PolishRuby/0",
+   "room": "Comms"
+  }
+ ]
 }

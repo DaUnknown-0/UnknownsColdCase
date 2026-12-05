@@ -31,6 +31,8 @@ OUT = CC / "Resources" / "maps" / "polarwinter"
 QWEN = Path(r"D:\KI\sdcpp\villa_qwen")
 sys.path.insert(0, str(QWEN))
 import angel_costume as AC  # noqa: E402
+sys.path.insert(0, str(HERE))
+import keep_foreign  # noqa: E402  Signatur-Tasks (map.json "foreignTasks", Assets/TaskRework/signature_tasks.py) ueberleben den Lauf
 
 SHEET = QWEN / "gpt" / "wmanor" / "xmas_1.png"
 PPM_SCROLL = 128
@@ -350,9 +352,16 @@ WINTER_CONSOLES = {
 
 # ----------------------------------------------------------------------------------------------- Hauptablauf
 def main():
+    # Minispiel-Zuordnung und die eigenen Minispiel-Bilder dieser Karte (gen_winter_tasks.py, Titelschild) ueberleben
+    # den Lauf: sonst schaltete er die Minispiele wieder ab und loeschte ihre Grafik.
+    old = json.loads((OUT / "map.json").read_text(encoding="utf-8")) if (OUT / "map.json").exists() else {}
+    # eigene Signatur-Tasks dieser Karte merken, bevor die Dateien weg sind; die mitkopierten der Zugkarte ersetzt restore
+    foreign = keep_foreign.snapshot_or_none(OUT / "map.json", OUT)
+    own = ("task_polarwinter_", "task_ui_plaque_polarwinter")
     if OUT.exists():
         for f in OUT.iterdir():
-            f.unlink()
+            if not f.name.startswith(own):
+                f.unlink()
     OUT.mkdir(parents=True, exist_ok=True)
     changed = {"train_scroll_0.png", "train_scroll_far_0.png"} | {f"train_floor_{i}.png" for i in range(8)}
     for f in SRC.iterdir():
@@ -365,6 +374,12 @@ def main():
     data["vents"].update({"7": [1.33, 1.50], "9": [3.30, 4.85], "13": [28.30, 4.85]})
     data["world"] = KEY
     data["taskNames"] = {**data.get("taskNames", {}), **TASK_NAMES}
+    for k in ("customTasks", "taskArt", "taskText", "taskFx"):
+        if old.get(k):
+            data[k] = old[k]
+    for t in old.get("customTasks") or {}:
+        if t in (old.get("taskNames") or {}):
+            data["taskNames"][t] = old["taskNames"][t]
     data["consoles"].update(WINTER_CONSOLES)
     winter_scroll().save(OUT / "train_scroll_0.png", optimize=True)
     winter_far().save(OUT / "train_scroll_far_0.png", optimize=True)
@@ -397,6 +412,7 @@ def main():
     # Kollisionspruefung 15.11. (P-1): das kleine Pult im Speisewagen steht knapp 0,45 m vor der Wand; Atlas nimmt Kabelkaesten
     # (FixWiring) von der Wand-Auffuellung aus, also hier eine feste Grundflaeche ueber dem Sockel.
     data.setdefault("consoleFootprints", {})["Cafeteria/FixWiringConsole/4"] = [-0.16, 0.02, 0.16, 0.5]
+    keep_foreign.restore(foreign, data)
     (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     brand("button_train.png", f"button_{KEY}.png", "CHRISTMAS EVE")
     brand("icon_train.png", f"icon_{KEY}.png", None)
