@@ -7,7 +7,7 @@
 // Atlas-Dateiformat wie Ravenhollow in Unknown's Halloween: tools/gen_winter_map.py schreibt map.json und das Kartenpaket nach
 // Resources/maps/<key>, die csproj bettet sie als "UnknownsColdCase.Resources.maps.<key>.<datei>" ein, Atlas liest die Datei
 // (AtlasMapFile.Read). Ohne Atlas oder mit einem Atlas ohne Kartenformat melden sich die Karten nicht an.
-// Noch ohne Welt-Mechanik (Gondel, Eisbahn, Krampuslauf, eigene Sabotagen folgen); Grafik ist Graybox.
+// Welt-Mechaniken: Krampus Market (Lichtsabotage im Glockentakt), Glacier Lodge (glatte Eisbahn, GlacierIce.cs).
 
 using System.IO;
 using UnknownsAtlas;
@@ -69,6 +69,7 @@ internal static class WinterMaps
     {
         var d = AtlasMapFile.Read(json, asm, ns);
         if (key == KrampusMarketWorld.Key && d != null && d.World == null) d.World = new KrampusMarketWorld();
+        if (key == GlacierIceWorld.Key && d != null && d.World == null) d.World = GlacierIceWorld.TryCreate(d);
         return d;
     }
 }

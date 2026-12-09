@@ -1,14 +1,18 @@
 # Unknown's Cold Case
 
-Winter-Add-on für Unknown's Collection (The Other Roles). **Privat**, nicht veröffentlichen, bis es ausdrücklich freigegeben ist.
+Winter-Add-on für Unknown's Collection (The Other Roles). Öffentlich seit dem 09.12.2026, bisher nur als Testversion (Releases mit vierstelliger Versionsnummer).
 
 ## Inhalt
 
-- **Winter-Kostüme** (`WinterCostumes.cs`): Ganzkörper-Kostümhüte mit Steh- und Laufanimation, Akzentfarbe des Trägers,
-  Rückseite und Leiterbild. Geplant: Krampus, Snowman, Gingerbread, Yeti, Christmas Sweater (zuerst nur Stehen und Laufen,
-  Kill-Szenen später; die Wiedergabe ist schon da).
-- **Winterkarten** für Unknown's Atlas (weiche Abhängigkeit): Glacier Lodge und Krampus Market (Graybox), später ein
-  winterliches Hollowmere und die Winter-Edition des Polaris Express.
+- **Winter-Kostüme** (`WinterCostumes.cs`): 21 Ganzkörper-Kostümhüte mit Steh- und Laufanimation, Akzentfarbe des Trägers,
+  Rückseite und Leiterbild, dazu Kill-Animationen (Option "Winter Costume Kill Animations").
+- **Winterkarten** für Unknown's Atlas (weiche Abhängigkeit): Glacier Lodge (mit glatter Eisbahn), Krampus Market (mit
+  eigener Lichtsabotage), Hollowmere Manor im Winter und der Christmas Eve Express, jeweils mit eigenen Aufgaben.
+- **Winter-Haustiere** (`WinterPets.cs`): Mini Reindeer, Scarf Penguin, Gingerbread Man und Mini Krampus im Haustier-Tab
+  (braucht Forgotten Fixes).
+- **Christmas Cookies** (`Cookies/`): Plätzchen mit Effekten, eigenes Menü und Karte.
+- **Dezember-Lobby** (`WinterExtras.cs`): Schneemann-Leichen, Fußspuren im Schnee, Schneeballschlacht in der Lobby,
+  Nikolausstiefel in der ersten Runde und das Krampus-Ereignis, alles einzeln schaltbar (Optionen 2230-2238).
 
 ## Aufbau
 
@@ -20,7 +24,7 @@ Halloween, nichts hier verweist auf Halloween. Harte Abhängigkeiten: The Other 
 | `ColdCasePlugin.cs` | Einstieg, Mod-Manager-Eintrag (inkl. `DeletePaths`), Versionszeile |
 | `WinterCostumes.cs` | Kostüm-Engine (Kopie von HalloweenCostumes), Optionen 2200-2219 |
 | `WinterBody.cs` | Körper ausblenden bei Ganzkörper-Kostümen |
-| `ColdCaseAssets.cs` | Paket-Store (Ordner `BepInEx/coldcase-assets`), solange privat leer: alles eingebettet |
+| `ColdCaseAssets.cs` | Paket-Store (Ordner `BepInEx/coldcase-assets`), bisher leer: alles ist in die DLL eingebettet |
 | `ColdCaseExtraCostumes.cs` | Online-Kostümliste (`extra/costumes.json` im Asset-Repo), `/loadwinter` |
 | `ColdCaseHandshake.cs` | Versionsabgleich, UC-Modul-Byte 246 auf Kanal 230 |
 | `ColdCaseUpdater.cs` | Selbst-Updater (GitHub-Releases dieses Repos) |
