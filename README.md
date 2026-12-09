@@ -5,7 +5,8 @@ Winter-Add-on für Unknown's Collection (The Other Roles). Öffentlich seit dem 
 ## Inhalt
 
 - **Winter-Kostüme** (`WinterCostumes.cs`): 21 Ganzkörper-Kostümhüte mit Steh- und Laufanimation, Akzentfarbe des Trägers,
-  Rückseite und Leiterbild, dazu Kill-Animationen (Option "Winter Costume Kill Animations").
+  Rückseite und Leiterbild. Die Wiedergabe für Kill-Szenen ist eingebaut (Option "Winter Costume Kill Animations"),
+  eigene Kill-Szenen haben die Winter-Kostüme aber noch nicht.
 - **Winterkarten** für Unknown's Atlas (weiche Abhängigkeit): Glacier Lodge (mit glatter Eisbahn), Krampus Market (mit
   eigener Lichtsabotage), Hollowmere Manor im Winter und der Christmas Eve Express, jeweils mit eigenen Aufgaben.
 - **Winter-Haustiere** (`WinterPets.cs`): Mini Reindeer, Scarf Penguin, Gingerbread Man und Mini Krampus im Haustier-Tab
