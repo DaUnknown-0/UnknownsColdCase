@@ -38,7 +38,7 @@ public class ColdCasePlugin : BasePlugin
 {
     public const string PluginGuid = "com.daunknown.unknownscoldcase";
     public const string PluginName = "Unknown's Cold Case";
-    public const string PluginVersion = "0.1.0";
+    public const string PluginVersion = "0.1.0.1";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
     internal const string AtlasGuid = "com.daunknown0.atlas";
     internal static readonly Color Ice = new Color(0.55f, 0.85f, 1f);
