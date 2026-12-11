@@ -11,7 +11,8 @@
  *     never a field in it). Every client flies the ball itself and decides the hit itself: the ball flies in an arc,
  *     so it only hits where it is low, at the start and at the end. Positions differ a little between clients, a hit
  *     may show on one screen and miss on another. Nothing depends on it.
- *   - A hit turns the crewmate white for a few seconds (body colours, restored afterwards) and bursts into snow.
+ *   - A hit bursts into snow and leaves a small lump of snow on the crewmate for a few seconds. The body colours stay
+ *     as they are (user 2026-12-09: no more colouring, only a small part).
  *
  * Receivers limit what one sender may have in the air, so a modified client cannot flood the lobby with sprites.
  *
@@ -45,13 +46,16 @@ namespace UnknownsColdCase {
         // a snowball that falls straight down onto a player (the cookies' Avalanche)
         private sealed class Drop { public byte Target; public float Age, Life, White; public Transform Root, Pic, Shadow; }
 
+        // the lump of snow that sticks to a player who was hit
+        private sealed class Lump { public float Until; public bool Big; public Transform T; public SpriteRenderer Sr; }
+
         private static readonly List<Ball> balls = new();
         private static readonly List<Bit> bits = new();
         private static readonly List<Drop> drops = new();
         private static bool roundNow;                                          // this frame runs for the cookies, inside a round
-        private static readonly Dictionary<byte, float> white = new();        // player id -> Time.time the snow falls off
+        private static readonly Dictionary<byte, Lump> white = new();         // player id -> the snow sticking to him
         private static readonly List<byte> done = new();
-        private static float nextThrow, nextWhite;
+        private static float nextThrow;
         private static bool hinted;
         private static Sprite ballSprite, shadowSprite, puffSprite, splatSprite;
 
@@ -201,7 +205,7 @@ namespace UnknownsColdCase {
                 if (hit != null || k >= 1f) {
                     Vector2 at = hit != null ? (Vector2)hit.transform.position + new Vector2(0f, 0.1f) : b.To + new Vector2(0f, -0.25f);
                     Burst(at, hit != null);
-                    if (hit != null) { white[hit.PlayerId] = Time.time + WhiteTime; nextWhite = 0f; Hits++; if (roundNow) CookieWinter.OnBallHit(hit); }
+                    if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; if (roundNow) CookieWinter.OnBallHit(hit); }
                     if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
                     balls.RemoveAt(i);
                     continue;
@@ -236,7 +240,7 @@ namespace UnknownsColdCase {
                 if (gone || d.Age >= d.Life) {
                     if (!gone) {
                         Burst((Vector2)p.transform.position + new Vector2(0f, 0.1f), true);
-                        white[d.Target] = Time.time + d.White; nextWhite = 0f; Hits++;
+                        Stick(d.Target, d.White, true); Hits++;
                     }
                     if (d.Root != null) UnityEngine.Object.Destroy(d.Root.gameObject);
                     drops.RemoveAt(i);
@@ -253,8 +257,8 @@ namespace UnknownsColdCase {
         }
 
         // ---------------------------------------------------------------- for the cookies' winter effects
-        /// <summary>This player is covered in snow for a while (every client paints it itself).</summary>
-        internal static void WhitenFor(byte pid, float seconds) { white[pid] = Time.time + seconds; nextWhite = 0f; }
+        /// <summary>Snow sticks to this player for a while (every client shows it itself).</summary>
+        internal static void WhitenFor(byte pid, float seconds) => Stick(pid, seconds, false);
 
         /// <summary>A few drifting puffs (Frost Breath).</summary>
         internal static void Puff(Vector2 at, int n, Color tint, float life, float scale = 1f) {
@@ -300,31 +304,40 @@ namespace UnknownsColdCase {
             }
         }
 
-        // White crewmates: colours set again a few times per second (a colour change at the laptop would undo them).
-        private static void Whiten() {
-            if (white.Count == 0 || Time.time < nextWhite) return;
-            nextWhite = Time.time + 0.25f;
-            done.Clear();
-            foreach (var kv in white) {
-                PlayerControl p = null;
-                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(kv.Key) : null; p = info != null ? info.Object : null; } catch { }
-                bool over = Time.time >= kv.Value;
-                if (p != null) Paint(p, !over);
-                if (over || p == null) done.Add(kv.Key);
-            }
-            foreach (byte id in done) white.Remove(id);
+        // Snow on a crewmate: a small lump on the body (a ball) or a cap on the head (Avalanche). It hangs on the player,
+        // hides with him (vent, invisible) and melts away in its last half second. Nothing is recoloured.
+        private static void Stick(byte pid, float seconds, bool big) {
+            if (!white.TryGetValue(pid, out var l)) white[pid] = l = new Lump();
+            l.Until = Mathf.Max(l.Until, Time.time + seconds);
+            l.Big |= big;
         }
 
-        private static readonly Color SnowBody = new Color(0.95f, 0.97f, 1f);
-
-        private static void Paint(PlayerControl p, bool snow) {
-            try {
-                var body = p.cosmetics != null && p.cosmetics.currentBodySprite != null ? p.cosmetics.currentBodySprite.BodySprite : null;
-                if (body == null) return;
-                if (snow) {
-                    PlayerMaterial.SetColors(SnowBody, body);
-                } else PlayerMaterial.SetColors(p.Data.DefaultOutfit.ColorId, body);
-            } catch { }
+        private static void Whiten() {
+            if (white.Count == 0) return;
+            done.Clear();
+            foreach (var kv in white) {
+                var l = kv.Value;
+                PlayerControl p = null;
+                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(kv.Key) : null; p = info != null ? info.Object : null; } catch { }
+                float left = l.Until - Time.time;
+                if (p == null || p.Data == null || p.Data.IsDead || left <= 0f) { done.Add(kv.Key); continue; }
+                try {
+                    if (l.T == null) {
+                        var go = Spr(p.transform, Art.Splat(), Color.white, out l.Sr);
+                        go.layer = p.gameObject.layer;
+                        l.T = go.transform;
+                        float s = l.Big ? 0.62f : UnityEngine.Random.Range(0.3f, 0.38f);
+                        l.T.localScale = new Vector3(s, s * (l.Big ? 0.55f : 0.8f), 1f);
+                        l.T.localPosition = l.Big ? new Vector3(0f, 0.52f, -0.002f)
+                            : new Vector3(UnityEngine.Random.Range(-0.16f, 0.16f), UnityEngine.Random.Range(-0.02f, 0.24f), -0.002f);
+                        l.T.localEulerAngles = new Vector3(0f, 0f, l.Big ? 0f : UnityEngine.Random.Range(0f, 360f));
+                    }
+                    var body = p.cosmetics != null && p.cosmetics.currentBodySprite != null ? p.cosmetics.currentBodySprite.BodySprite : null;
+                    l.Sr.enabled = p.Visible && !p.inVent && (body == null || body.enabled);
+                    l.Sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(left / 0.5f));
+                } catch (Exception e) { WinterExtras.LogOnce("snow lump", e); }
+            }
+            foreach (byte id in done) { if (white[id].T != null) UnityEngine.Object.Destroy(white[id].T.gameObject); white.Remove(id); }
         }
 
         internal static void Clear() {
@@ -334,9 +347,7 @@ namespace UnknownsColdCase {
             bits.Clear();
             foreach (var d in drops) if (d.Root != null) UnityEngine.Object.Destroy(d.Root.gameObject);
             drops.Clear();
-            foreach (byte id in white.Keys) {
-                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(id) : null; if (info != null && info.Object != null) Paint(info.Object, false); } catch { }
-            }
+            foreach (var l in white.Values) if (l.T != null) UnityEngine.Object.Destroy(l.T.gameObject);
             white.Clear();
         }
 

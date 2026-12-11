@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net6.0</TargetFramework>
-        <Version>0.1.0.1</Version>
+        <Version>0.1.0.2</Version>
         <Description>Unknown's Cold Case - winter add-on for Unknown's Collection: winter costume hats with idle/walk animation and winter maps for Unknown's Atlas. Built for AU 2024.11.26 / BepInEx 6.0.0-be.697 / Reactor 2.3.1.</Description>
         <Authors>DaUnknown-0</Authors>
         <LangVersion>latest</LangVersion>

@@ -7,13 +7,13 @@
  *
  *   helps
  *     Snowman Disguise   whole round: stand still for 2 s and everybody sees a snowman instead of you, until you move
- *     Snowball Pocket    whole round: three snowballs (right click); a hit turns the target white and slows it for 3 s
+ *     Snowball Pocket    whole round: three snowballs (right click); a hit leaves snow on the target and slows it for 3 s
  *     Hot Chocolate      whole round: the next bad cookie effect bounces off (host: WinterCookies.HostResolve)
  *     Frost Breath       20 s: the first player you touch freezes for 3 s
  *   hinders
  *     Naughty List       the Krampus comes at once and hunts only you for 20 s (host: WinterKrampus.HostHunt)
  *     Thin Ice           40 s: stand still for 3 s and the ice breaks, you freeze for 3 s and an open task closes
- *     Avalanche          30 s: three snowballs fall on you, each turns you white and slows you for 2 s
+ *     Avalanche          30 s: three snowballs fall on you, each leaves a cap of snow on you and slows you for 2 s
  *     Frozen Pole        whole round: your next finished task (impostor: next kill) glues you to the spot for 4 s
  *
  * Who decides what:

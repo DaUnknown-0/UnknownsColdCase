@@ -6,8 +6,9 @@
 //     unsichtbar sind (drinnen schneit es nicht).
 //   - Atemwoelkchen: jeder lebende Spieler im Freien atmet etwa alle 1,6 Sekunden eine kleine Wolke aus (in Blickrichtung).
 //   - Kaelte-Sabotage ("Cold Snap" = O2 der Skeld): solange sie laeuft, zieht vom Bildschirmrand ein Frostrand herein.
-//   - Aufgaben ohne Konsole: die Kartendaten sind die grosse Hollowmere-Fassung ohne Weapons- und AlignEngine-Konsolen;
-//     "Clear Asteroids" und "Align Engine Output" fliegen vor der Task-Vergabe aus den Listen (wie TrimTasks in Halloween).
+//   - Aufgaben ohne Konsole: die Kartendaten sind die grosse Hollowmere-Fassung ohne AlignEngine-Konsolen;
+//     "Align Engine Output" fliegt vor der Task-Vergabe aus den Listen (wie TrimTasks in Halloween). "Clear Asteroids"
+//     ("Shoo the Crows") hat seit 11.12. eine eigene Konsole im Brunnenhof (WinterManorTasksD) und bleibt.
 // Bilder sind zur Laufzeit gezeichnet (weiche Scheiben, Frostrand), Layer 11 fuer die Welt, Kamera-Kind fuer den Rand.
 
 using System.Collections.Generic;
@@ -92,9 +93,9 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
 
     private bool _tasksTrimmed;
 
-    /// <summary>Ohne Weapons-Konsole waere "Clear Asteroids" unloesbar, ohne AlignEngine-Konsolen "Align Engine Output"; die
-    /// Crew koennte dann nicht ueber Tasks gewinnen. Beide fliegen aus den Listen der Karte, bevor der Host Tasks verteilt
-    /// (Kartenbau und erster Tick, beides harmlos doppelt).</summary>
+    /// <summary>Ohne AlignEngine-Konsolen waere "Align Engine Output" unloesbar; die Crew koennte dann nicht ueber Tasks
+    /// gewinnen. Die Aufgabe fliegt aus den Listen der Karte, bevor der Host Tasks verteilt (Kartenbau und erster Tick,
+    /// beides harmlos doppelt).</summary>
     private void TrimTasks()
     {
         if (_tasksTrimmed) return;
@@ -106,7 +107,7 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
         ship.ShortTasks = WithoutConsoleless(ship.ShortTasks);
         ship.LongTasks = WithoutConsoleless(ship.LongTasks);
         int after = Count(ship.CommonTasks) + Count(ship.ShortTasks) + Count(ship.LongTasks);
-        if (after != before) ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] removed {before - after} task(s) without console (Clear Asteroids, Align Engine Output)");
+        if (after != before) ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] removed {before - after} task(s) without console (Align Engine Output)");
     }
 
     private static int Count(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask> a) => a?.Length ?? 0;
@@ -116,7 +117,7 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
     {
         if (a == null) return a;
         var keep = new List<NormalPlayerTask>();
-        foreach (var t in a) if (t == null || (t.TaskType != TaskTypes.ClearAsteroids && t.TaskType != TaskTypes.AlignEngineOutput)) keep.Add(t);
+        foreach (var t in a) if (t == null || t.TaskType != TaskTypes.AlignEngineOutput) keep.Add(t);
         return keep.Count == a.Length ? a : new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<NormalPlayerTask>(keep.ToArray());
     }
 
@@ -142,11 +143,13 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
             _flakes.Add((f.transform, sr, Random.Range(0.55f, 1.25f), Random.Range(-0.35f, 0.15f), Random.Range(0f, 6.28f)));
         }
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] winter world built: {FlakeCount} snowflakes");
+        try { WinterSummon.Build(worldRoot); } catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Manor] summoning circle failed: {e}"); }
     }
 
     public void Tick(float dt)
     {
         if (!_tasksTrimmed) { try { TrimTasks(); } catch { } }
+        WinterSummon.Tick(dt);                                    // Beschwoerungskreis: laeuft auch im Meeting (Aufraeumen)
         if (_root == null) return;
         var cam = Camera.main;
         if (cam == null) return;
@@ -243,10 +246,11 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
         }
     }
 
-    public float VisionFactor(Vector2 pos) => 1f;
+    public float VisionFactor(Vector2 pos) => WinterSummon.VisionFactor(pos);
 
     public void OnDestroy()
     {
+        try { WinterSummon.Destroy(); } catch { }
         foreach (var p in _puffs) if (p.T != null) Object.Destroy(p.T.gameObject);
         _puffs.Clear();
         _flakes.Clear();

@@ -41,6 +41,7 @@ namespace UnknownsColdCase {
                 KrampusHunt = CustomOption.Create(2238, g, "Seconds The Krampus Hunts", 40f, 20f, 90f, 5f, KrampusEvent);
                 WinterSnowballs.Boot();
                 WinterKrampus.Boot();
+                WinterSummonSetup.CreateOptions();
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(Footprints, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(NicholasBoots, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(KrampusEvent, false));

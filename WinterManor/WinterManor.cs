@@ -6,7 +6,8 @@
 // (WinterManorData.g.cs, kopiert von tools/winter_manor.py); Boden und Dinge im Freien sind eingeschneit (Resources/wmanor).
 // Welt-Mechanik: WinterManorWorld (Schneefall draussen, Atemwoelkchen, Frostrand bei der Kaelte-Sabotage).
 // Die Halloween-Mechaniken (Engel, Beschwoerung, Geheimgaenge, Dixi ...) gehoeren nicht dazu.
-// Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen). Vorspann: WinterManorIntro.
+// Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen), Muetzen: WinterManorHats.g.cs
+// (tools/winter_hats.py, danach). Vorspann: WinterManorIntro.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -58,10 +59,19 @@ internal static class WinterManor
             Walls = WinterManorData.Walls, ShadowWalls = WinterManorData.ShadowWalls,
             Opaque = WinterManorData.Opaque, OpaqueCastsShadow = WinterManorData.OpaqueCastsShadow,
             // Weihnachtsdeko (tools/winter_xmas.py): eigener Atlas, Sperren am Fuss der grossen Stuecke
-            Glass = WinterManorData.Glass.Concat(WinterManorXmas.Glass).ToArray(), Rooms = WinterManorData.Rooms, Hallways = WinterManorData.Hallways,
+            // dazu die Winterdeko (tools/winter_deco.py): Sperren am Fuss der grossen Stuecke
+            Glass = WinterManorData.Glass.Concat(WinterManorXmas.Glass).Concat(WinterManorDeco.Glass).ToArray(), Rooms = WinterManorData.Rooms, Hallways = WinterManorData.Hallways,
             FloorPixelsPerMeter = WinterManorData.FloorPixelsPerMeter, FloorTiles = WinterManorData.FloorTiles,
-            PropPixelsPerMeter = WinterManorData.PropPixelsPerMeter, Props = WinterManorData.Props.Concat(WinterManorXmas.Props).ToArray(),
-            ConsoleSprites = WinterManorData.ConsoleSprites, Consoles = WinterManorData.Consoles,
+            PropPixelsPerMeter = WinterManorData.PropPixelsPerMeter,
+            // Weihnachtsmuetzen (tools/winter_hats.py) stehen hinten: die Indizes von PropTops gelten fuer WinterManorData.Props
+            // Winterdeko innen und aussen (tools/winter_deco.py) ganz hinten
+            Props = WinterManorData.Props.Concat(WinterManorXmas.Props).Concat(WinterManorHats.Props).Concat(WinterManorDeco.Props).ToArray(),
+            // "Bake Cookies" haengt im Winter am Lebkuchentisch statt am Herd (tools/winter_xmas.py, User 09.12.)
+            // "Shoo the Crows" bekommt eine eigene Konsole im Brunnenhof (WinterManorTasksD, 11.12.)
+            ConsoleSprites = WinterManorData.ConsoleSprites.Select(c => c.Key == WinterManorXmas.BakeConsole.Key ? WinterManorXmas.BakeConsole : c)
+                .Append(WinterManorTasksD.CrowsConsole).ToArray(),
+            Consoles = new Dictionary<string, Vector2>(WinterManorData.Consoles) { [WinterManorXmas.BakeConsole.Key] = WinterManorXmas.BakeConsoleAt,
+                [WinterManorTasksD.CrowsConsole.Key] = WinterManorTasksD.CrowsConsoleAt },
             ForeignTasks = Borrowed,
             EmergencyButton = WinterManorData.EmergencyButton, SurveillanceConsole = WinterManorData.SurveillanceConsole,
             AdminTable = WinterManorData.AdminTable, FreeplayLaptop = WinterManorData.FreeplayLaptop,
@@ -82,8 +92,17 @@ internal static class WinterManor
         {
             ["Nav/StabilizeSteeringConsole/0"] = new[] { -0.55f, -0.53f, 0.6f, 0.2f },
         });
+        // Eigenes Minispiel fuer "Bake Cookies" (ausstechen, backen) erst ab dem Atlas mit dem Baustein "bake"; ein aelteres
+        // Atlas kennt die Art nicht und wuerde das Minispiel sofort schliessen, dort bleibt es beim geliehenen Minispiel.
+        if (typeof(AtlasMapDef).Assembly.GetType("UnknownsAtlas.BakeMechanic") != null) d.CustomTasks[TaskTypes.MakeBurger] = "bake";
         d.World = new WinterManorWorld();
         AddTaskFx(d);
+        // Eigene Minispiele (10.12.), je Gruppe eine Datei; ein Fehler in einer Gruppe darf die Karte nicht kosten
+        foreach (var apply in new System.Action<AtlasMapDef>[] { WinterManorTasksA.Apply, WinterManorTasksB.Apply, WinterManorTasksC.Apply, WinterManorTasksD.Apply, WinterTasksChute.Apply })
+        {
+            try { apply(d); }
+            catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Manor] own minigames: {e}"); }
+        }
         return d;
     }
 
@@ -110,7 +129,7 @@ internal static class WinterManor
                 dict[task] = fx;
             }
             Add(TaskTypes.PrimeShields, "lamps", "task_fx_flame.png", 4, 0.35f, 6f, 0.4f, 1.0f);                 // Light the Advent Candles
-            Add(TaskTypes.ClearAsteroids, "burst", "task_villa_bat.png", 4, 0.45f, 1.4f, 2.0f, 0.7f);            // Shoo the Crows
+            Add(TaskTypes.ClearAsteroids, "burst", "task_wm_crows_glide.png", 4, 0.45f, 1.4f, 2.0f, 0.7f);       // Shoo the Crows
             Add(TaskTypes.EmptyGarbage, "burst", "task_fx_paper.png", 6, 0.5f, 1.2f, 1.2f, 0.6f);                // Take Out the Wrapping Paper
         }
         catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Manor] task effects: {e.Message}"); }
@@ -184,6 +203,13 @@ internal static class WinterManor
         { "lunch:task_trash_wrapper.png", "task_villa_napkin.png" }, { "lunch:task_trash_apple.png", "task_villa_peel.png" },
         { "feed:task_hold_center.png", "task_villa_feed_plant.png" }, { "feed:task_hold_off.png", "task_villa_feed_hungry.png" },
         { "feed:task_hold_on.png", "task_villa_feed_fed.png" }, { "feed:task_hold_tool.png", "task_villa_feed_meat.png" },
+        // Bake Cookies (tools/gen_bake_task.py)
+        { "bake:task_bake_board.png", "task_villa_bake_board.png" }, { "bake:task_bake_tray.png", "task_villa_bake_tray.png" },
+        { "bake:task_bake_cutter.png", "task_villa_bake_cutter.png" },
+        { "bake:task_bake_raw.png", "task_villa_bake_raw.png" }, { "bake:task_bake_done.png", "task_villa_bake_done.png" },
+        { "bake:task_bake_raw_1.png", "task_villa_bake_raw_1.png" }, { "bake:task_bake_done_1.png", "task_villa_bake_done_1.png" },
+        { "bake:task_bake_raw_2.png", "task_villa_bake_raw_2.png" }, { "bake:task_bake_done_2.png", "task_villa_bake_done_2.png" },
+        { "bake:task_bake_raw_3.png", "task_villa_bake_raw_3.png" }, { "bake:task_bake_done_3.png", "task_villa_bake_done_3.png" },
     };
 
     private static Dictionary<string, string> TaskText() => new()

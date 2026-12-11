@@ -116,6 +116,8 @@ def _line_quad(a, b, half):
 
 
 # nur Optik: Gondelseile von den Seilraedern der Tal- und Bergstation nach Norden (verlassen die Karte oben)
+# Seit 10.12. faehrt die Gondel (GlacierGondola.cs): die gemalten "cabins" deckt sie im Spiel mit Bodenflicken ab. Wer den
+# Boden neu rechnet oder CABLE aendert, laesst danach tools/gondola/make_gondola_art.py laufen (Flicken neu, Abgleich am Rand).
 CABLE = {"lines": [[W(5.5, 25.0), W(5.5, -1.0)], [W(39.0, 5.0), W(39.0, -1.0)]],
          "pylons": [W(5.5, 16.0), W(5.5, 5.0)],
          "cabins": [W(5.5, 12.1), W(5.5, 7.9)]}
@@ -171,7 +173,7 @@ PROPS = [
     ("kanone", ("circle",) + W(22.6, 3.4) + (0.6,), "opaque"),
     ("schneekanone", ("circle",) + W(31, 24.6) + (0.45,), "glass"),
     ("schneekanone", ("circle",) + W(35, 27.4) + (0.45,), "glass"),
-    ("skiregal", ("rect",) + R(11.6, 28.9, 2.6, 0.5), "glass"),
+    ("skiregal", ("rect", -16.9, -13.85, -15.2, -13.4), "glass"),      # seit 11.12. in der Talstation (im Verleih steht die Wachsbank)
     ("trage", ("rect",) + R(11.4, 21.8, 1.6, 0.6), "glass"),
     ("windmesser", ("circle",) + W(33, 5.6) + (0.3,), "glass"),
     ("diesel", ("rect",) + R(40.8, 16.0, 1.8, 1.0), "glass"),
@@ -192,8 +194,104 @@ PROPS = [
     ("wegweiser", ("circle",) + W(25.4, 9.6) + (0.15,), "deco"),
     ("wegweiser", ("circle",) + W(4.6, 20.2) + (0.15,), "deco"),
     ("tanne_klein", ("circle",) + W(26.2, 2.0) + (0.3,), "glass"),
-    ("tanne_klein", ("circle",) + W(18.9, 28.3) + (0.3,), "glass"),
+    ("tanne_klein", ("circle", 5.55, -13.5, 0.3), "deco"),             # vorher auf der Eisflaeche (Ecke unten links)
 ]
+
+# ------------------------------------------------------------------ Grafik-Durchgang 11.12.2026 (Auftrag GK)
+# Konsolenplaetze der automatischen Verteilung festgeschrieben (Stand vor dem Durchgang): neue Moebel aendern sonst die
+# freie Flaeche und damit die Plaetze. Gilt ueber TASK_REWORK (zuletzt angewandt); verschobene Konsolen stehen darunter.
+GK_PINS = {
+    "Admin/FixWiringConsole/2": (-8.59, 3.95), "Admin/SwipeCardConsole/0": (-13.2, -12.8),
+    "Admin/UploadDataConsole/0": (-13.41, 0.05), "Cafeteria/DataConsole/2": (-3.59, 3.95),
+    "Cafeteria/FixWiringConsole/4": (4.45, 0.56), "Cafeteria/GarbageConsole/2": (-6.45, 0.49),
+    "Comms/DivertPowerConsole/1": (11.45, 13.42), "Comms/UploadDataConsole/1": (11.45, 8.55),
+    "Electrical/CalibrateConsole/0": (15.05, -3.31), "Electrical/DivertPowerConsole/0": (16.11, -1.05),
+    "Electrical/FixWiringConsole/0": (20.45, -2.35), "Electrical/UploadDataConsole/0": (18.94, -3.95),
+    "LifeSupp/CleanFilterConsole/0": (-0.47, 8.55), "LifeSupp/DivertPowerConsole/1": (-2.95, 9.68),
+    "LifeSupp/GarbageConsole/0": (0.82, 13.45), "LowerEngine/AlignEngineConsole/1": (6.55, -4.45),
+    "LowerEngine/DivertPowerConsole/1": (10.45, -3.25), "LowerEngine/FuelEngineConsole/0": (7.15, -2.05),
+    "MedBay/MedBayConsole/0": (-10.45, -7.96), "Nav/ChartCourseConsole/0": (15.52, 13.45),
+    "Nav/DivertPowerConsole/1": (17.64, 13.45), "Nav/FixWiringConsole/3": (-6.85, -7.05),
+    "Nav/StabilizeSteeringConsole/0": (16.2, 6.55), "Nav/UploadDataConsole/0": (20.45, 1.3),
+    "Reactor/StartReactorConsole/2": (-15.18, -7.05), "Reactor/UnlockManifoldsConsole/2": (-12.55, -9.24),
+    "Security/DivertPowerConsole/1": (15.05, 0.61), "Security/FixWiringConsole/5": (15.05, 3.65),
+    "Shields/DivertPowerConsole/1": (4.45, -12.03), "Shields/ShieldConsole/0": (4.45, -8.1),
+    "Storage/AirlockConsole/0": (-7.6, -13.5), "Storage/FixWiringConsole/1": (-10.45, -12.6),
+    "Storage/gasCanConsole/0": (-5.55, -12.54), "UpperEngine/AlignEngineConsole/0": (11.83, 3.95),
+    "UpperEngine/DivertPowerConsole/1": (6.55, 3.5), "UpperEngine/FuelEngineConsole/0": (10.64, 0.05),
+    "Weapons/DivertPowerConsole/1": (14.95, -11.32), "Weapons/UploadDataConsole/1": (13.31, -7.55),
+    "Weapons/WeaponConsole/0": (9.08, -7.55),
+}
+GK_MOVED = {
+    "Storage/FixWiringConsole/1": (-10.8, -12.6),     # Ski Rental: 0,35 m nach Westen, Platz fuer die Wachsbank (2-m-Abstand)
+    "Storage/AirlockConsole/0": (-7.35, -13.45),      # Ski Rental: 0,26 m nach Osten, ebenso
+}
+TASK_REWORK = {**GK_PINS, **TASK_REWORK, **GK_MOVED}
+
+
+def Q(x0, y0, x1, y1):
+    """Rechteck in Weltmetern (x0, y0 = Suedwestecke; y0 ist die Fusslinie des Bildes)."""
+    return ("rect", x0, y0, x1, y1)
+
+
+# Ausstattung je Raum. "glass" = Fussflaeche sperrt den Weg; "deco" = steht im Schnee neben dem Weg (nicht begehbar).
+GK_PROPS = [
+    # Valley Station: Warteplatz, Werkbank, Skiregal an der Suedwand, Werkzeugwand und Ersatzrollen
+    ("werkbank", Q(-20.9, -13.85, -19.5, -13.4), "glass"),
+    ("wartebank", Q(-19.1, -13.85, -17.2, -13.4), "glass"),
+    ("werkzeugwand", Q(-14.3, -7.3, -12.75, -6.7), "glass"),
+    ("ersatzrollen", Q(-20.9, -11.45, -19.85, -11.0), "glass"),
+    # Summit Station: Werkzeugwand, Wartebank, Ersatzrollen, Kabeltrommel (Bahnsteig, Parkplatz und Seil bleiben frei)
+    ("werkzeugwand", Q(13.3, 13.35, 14.85, 13.95), "glass"),
+    ("wartebank", Q(13.4, 10.6, 15.2, 11.05), "glass"),
+    ("ersatzrollen", Q(19.55, 6.35, 20.7, 6.8), "glass"),
+    ("kabeltrommel", Q(19.6, 8.3, 20.6, 8.75), "glass"),
+    # Lift Control: Schaltpult und Monitorwand an der Nordwand
+    ("schaltpult", Q(15.95, 3.85, 17.55, 4.4), "glass"),
+    ("monitorwand", Q(17.7, 3.95, 18.85, 4.4), "glass"),
+    # Generator Hut: Oelfaesser, Kabeltrommel mitten im Raum (beidseitig 2 m Platz)
+    ("oelfaesser", Q(14.6, -1.95, 15.55, -1.5), "glass"),
+    ("kabeltrommel", Q(17.0, -2.75, 17.9, -2.3), "glass"),
+    # Weather Station: Messhuette im Messfeld, Funkmast
+    ("messhuette", Q(7.4, 9.9, 8.3, 10.3), "glass"),
+    ("funkmast", Q(10.0, 13.35, 10.8, 13.8), "glass"),
+    # Ski Patrol HQ: Spinde, Pistenplan, Sondenregal (Nordwand), Rettungsschlitten, Funktisch, Kaffeeecke
+    ("spinde", Q(-13.95, 4.0, -12.55, 4.45), "glass"),
+    ("pistenplan", Q(-11.7, 4.05, -10.1, 4.45), "glass"),
+    ("sondenregal", Q(-9.95, 4.05, -9.1, 4.45), "glass"),
+    ("akja", Q(-13.9, 1.9, -12.6, 2.3), "glass"),
+    ("funktisch", Q(-9.3, -0.3, -8.1, 0.15), "glass"),
+    ("kaffeeecke", Q(-9.1, 1.25, -8.15, 1.7), "glass"),
+    # Lodge-Vorplatz: Skistaender und Holzstapel an der Suedwand, Schlittschuhbank und Bande an der Eisbahn
+    ("schlittschuhbank", Q(-4.1, -6.42, -2.6, -6.2), "deco"),
+    ("skistaender", Q(0.25, -6.42, 1.75, -6.2), "deco"),
+    ("bande", Q(1.9, -6.44, 3.2, -6.22), "deco"),
+    ("bande", Q(3.3, -6.44, 4.6, -6.22), "deco"),
+    ("holzstapel", Q(6.2, -6.4, 7.8, -6.2), "deco"),
+    # Avalanche Pad: Skistaender, Laterne
+    ("skistaender", Q(1.9, 8.35, 3.3, 8.75), "glass"),
+    ("laterne_gl", Q(-2.9, 13.0, -2.5, 13.3), "glass"),
+    # Snow Cannon Yard: Fangzaun am Suedrand, Rodel, Muelleimer, Laterne, Pistenstangen
+    ("fangzaun", Q(8.6, -13.95, 10.3, -13.6), "glass"),
+    ("fangzaun", Q(11.0, -13.95, 12.7, -13.6), "glass"),
+    ("rodel", Q(6.4, -10.3, 7.3, -9.95), "glass"),
+    ("muelleimer", Q(6.25, -9.2, 6.85, -8.85), "glass"),
+    ("laterne_gl", Q(14.95, -8.0, 15.35, -7.7), "glass"),
+    ("pistenstange", Q(7.6, -13.75, 7.85, -13.55), "glass"),
+    ("pistenstange", Q(13.4, -13.75, 13.65, -13.55), "glass"),
+    # Piste: Fangzaeune und Stangen am Fuss der Felsen, Stangen am Westrand der Serpentine
+    ("fangzaun", Q(-13.2, 6.88, -11.6, 7.05), "deco"),
+    ("fangzaun", Q(-9.4, 7.38, -7.8, 7.55), "deco"),
+    ("pistenstange", Q(-14.6, 6.85, -14.35, 7.0), "deco"),
+    ("pistenstange", Q(-6.2, 7.75, -5.95, 7.9), "deco"),
+    ("pistenstange", Q(-21.0, 1.0, -20.75, 1.2), "deco"),
+    ("pistenstange", Q(-21.0, -3.0, -20.75, -2.8), "deco"),
+    # Schneehaufen an Wegraendern, Laternen an den Kreuzungen
+    ("schneehaufen", Q(4.8, -6.45, 6.0, -6.2), "deco"),
+    ("laterne_gl", Q(3.3, 7.5, 3.7, 7.7), "deco"),
+    ("laterne_gl", Q(-7.9, -2.95, -7.5, -2.75), "deco"),
+]
+PROPS += GK_PROPS
 
 
 def _hit(kind, shape):

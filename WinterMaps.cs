@@ -69,7 +69,16 @@ internal static class WinterMaps
     {
         var d = AtlasMapFile.Read(json, asm, ns);
         if (key == KrampusMarketWorld.Key && d != null && d.World == null) d.World = new KrampusMarketWorld();
-        if (key == GlacierIceWorld.Key && d != null && d.World == null) d.World = GlacierIceWorld.TryCreate(d);
+        if (key == GlacierIceWorld.Key && d != null && d.World == null) d.World = GlacierGondola.Wrap(d, GlacierIceWorld.TryCreate(d));   // Eisbahn + Seilbahn
+        if (key == GlacierIceWorld.Key && d != null)
+        {
+            // Eigene Minispiele (10.12.), je Gruppe eine Datei; ein Fehler in einer Gruppe darf die Karte nicht kosten
+            foreach (var apply in new System.Action<AtlasMapDef>[] { GlacierTasksA.Apply, GlacierTasksB.Apply, GlacierTasksC.Apply, WinterTasksChute.Apply })
+            {
+                try { apply(d); }
+                catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] Glacier Lodge own minigames: {e}"); }
+            }
+        }
         return d;
     }
 }

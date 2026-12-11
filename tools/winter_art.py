@@ -49,11 +49,41 @@ KINDS = {
     "schublade": ("krampus_props_2", 6, 1.95, None), "hellebarde": ("krampus_props_2", 7, 2.1, None), "wartebank": ("krampus_props_2", 8, 1.2, None),
     "postschalter": ("krampus_props_2", 9, 1.65, None), "kirchenbank": ("krampus_props_2", 10, 1.25, None), "schreibpult": ("krampus_props_2", 11, 1.3, None),
 }
+
+# Glacier Lodge, Grafik-Durchgang 11.12. (Auftrag GK): Einzelbilder aus den H3-Boegen in glacier_art/ (Zuschnitt
+# glacier_art/make_art.py nach glacier_art/cut/). Quelle "gk:<name>" = eine Datei, Zelle 0.
+GK_CUT = Path(__file__).resolve().parent / "glacier_art" / "cut"
+KINDS.update({
+    # Stationen und Technik
+    "wartebank": ("gk:wartebank", 0, 1.0, None), "werkzeugwand": ("gk:werkzeugwand", 0, 1.9, None),
+    "ersatzrollen": ("gk:ersatzrollen", 0, 1.0, None), "schaltpult": ("gk:schaltpult", 0, 1.3, None),
+    "monitorwand": ("gk:monitorwand", 0, 1.6, None), "oelfaesser": ("gk:oelfaesser", 0, 1.15, None),
+    "kabeltrommel": ("gk:kabeltrommel", 0, 1.1, None), "werkbank": ("gk:werkbank", 0, 1.35, None),
+    # Wetterstation und Pistenwacht
+    "messhuette": ("gk:messhuette", 0, 1.6, None), "funkmast": ("gk:funkmast", 0, 3.6, None),
+    "pistenplan": ("gk:pistenplan", 0, 1.9, None), "funktisch": ("gk:funktisch", 0, 1.25, None),
+    "spinde": ("gk:spinde", 0, 2.0, None), "akja": ("gk:akja", 0, 0.8, None),
+    "sondenregal": ("gk:sondenregal", 0, 1.8, None), "kaffeeecke": ("gk:kaffeeecke", 0, 1.45, None),
+    # draussen
+    "skistaender": ("gk:skistaender", 0, 1.6, None), "rodel": ("gk:rodel", 0, 0.75, None),
+    "laterne_gl": ("gk:laterne_gl", 0, 2.4, None), "holzstapel": ("gk:holzstapel", 0, 1.6, None),
+    "muelleimer": ("gk:muelleimer", 0, 1.1, None), "fangzaun": ("gk:fangzaun", 0, 1.1, None),
+    "schlittschuhbank": ("gk:schlittschuhbank", 0, 1.0, None), "schneehaufen": ("gk:schneehaufen", 0, 1.1, None),
+    "pistenstange": ("gk:pistenstange", 0, 1.6, None), "bande": ("gk:bande", 0, 0.9, None),
+    # Felsen (nur Boden, winter_floor.rock_field_painted)
+    "fels_0": ("gk:fels_0", 0, 3.0, None), "fels_1": ("gk:fels_1", 0, 2.2, None), "fels_2": ("gk:fels_2", 0, 2.2, None),
+    "fels_3": ("gk:fels_3", 0, 3.0, None), "fels_4": ("gk:fels_4", 0, 1.6, None), "latsche": ("gk:latsche", 0, 1.0, None),
+    "fels_6": ("gk:fels_6", 0, 1.3, None), "fels_7": ("gk:fels_7", 0, 2.4, None),
+})
 _CELLS = {}
 
 
 def cells(sheet):
     if sheet not in _CELLS:
+        if sheet.startswith("gk:"):
+            p = GK_CUT / f"{sheet[3:]}.png"
+            _CELLS[sheet] = [Image.open(p).convert("RGBA") if p.exists() else None]
+            return _CELLS[sheet]
         p = GPT / f"{sheet}.png"
         _CELLS[sheet] = AC.cut_cells(str(p), 4, 3) if p.exists() else [None] * 12
     return _CELLS[sheet]
@@ -148,6 +178,31 @@ CONSOLES_KRAMPUS.update({"EmergencyButton": ("krampus_consoles_2", 8, 1.6), "NoO
                          "FixCommsConsole": ("krampus_consoles_2", 7, 1.6), "ChartCourseConsole": ("krampus_consoles_1", 5, 1.45)})
 CONSOLE_SETS = {"glacier": CONSOLES_GLACIER, "krampus": CONSOLES_KRAMPUS}
 
+# Glacier Lodge seit 11.12.: jede Konsole passt zu ihrer Aufgabe. Diese Tabellen gelten nur fuer Glacier und stehen VOR
+# CONSOLES_GLACIER (die bleibt unveraendert, Krampus Market leitet seine Tabelle davon ab). Erst der volle Schluessel,
+# dann der Konsolenname.
+GK_CONSOLE_KEYS = {
+    "Reactor/UnlockManifoldsConsole/2": ("gk:con_brake", 0, 1.25),       # Release the Cable Brakes: Bremszange, drei Hebel
+    "Reactor/StartReactorConsole/2": ("gk:con_gearbox", 0, 1.25),        # Restart the Lift: offenes Getriebe
+    "Weapons/WeaponConsole/0": ("gk:con_cannondesk", 0, 1.25),           # Fire the Snow Cannons: Steuerpult
+    "Reactor/UpperHandConsole/0": ("glacier_consoles_1", 9, 1.15),       # Runaway Gondola: Notbrems-Handrad
+    "Reactor/LowerHandConsole/1": ("glacier_consoles_1", 9, 1.15),
+    "LowerEngine/AlignEngineConsole/1": ("gk:con_saunabucket", 0, 0.95), # Sauna: Aufgusseimer mit Kelle
+    "Storage/gasCanConsole/0": ("gk:con_chopblock", 0, 1.0),             # Holz: Hackklotz mit Axt
+    "Admin/UploadDataConsole/0": ("gk:con_riskboard", 0, 1.5),           # Abgabe Schneebericht: Lawinentafel
+    "Electrical/CalibrateConsole/0": ("gk:con_pullgen", 0, 1.0),         # Start the Generator: Aggregat mit Seilzug
+    "Electrical/DivertPowerConsole/0": ("gk:con_patchpanel", 0, 1.3),    # Route the Power: Stecktafel
+    "MedBay/MedBayConsole/0": ("gk:con_teakettle", 0, 1.0),              # Brew the Rescue Tea
+    "MedBay/MedScanner/0": ("gk:con_heatlamp", 0, 1.5),                  # Warm-Up Check: Waermelampe mit Matte
+    "Storage/AirlockConsole/0": ("gk:con_chute", 0, 1.2),                # Take Out the Trash: Muellschacht
+}
+GK_CONSOLE_NAMES = {
+    "FixWiringConsole": ("gk:con_icebox", 0, 1.15),                      # Thaw the Junction Boxes: vereister Kasten
+    "UploadDataConsole": ("gk:con_snowstake", 0, 1.5),                   # Messpunkt: Schneepegel mit Sonde
+    "DataConsole": ("gk:con_snowstake", 0, 1.5),
+    "DivertPowerConsole": ("glacier_consoles_2", 6, 1.1),                # Zielraum: Hebelschalter (vorher Notbremse)
+}
+
 
 def _console_img(sheet, idx, h, ppm):
     cs = cells(sheet)
@@ -163,6 +218,11 @@ def console(key, ppm, mapkey):
     """Konsolenbild fuer einen Skeld-Schluessel ("Room/Name/i") oder einen Sondernamen; Anker = Mitte unten (etwas angehoben)."""
     table = CONSOLE_SETS.get(mapkey, {})
     name = key.split("/")[1] if "/" in key else key
+    if mapkey == "glacier" and (key in GK_CONSOLE_KEYS or name in GK_CONSOLE_NAMES):
+        sheet, idx, h = GK_CONSOLE_KEYS.get(key) or GK_CONSOLE_NAMES[name]
+        im = _console_img(sheet, idx, h, ppm)
+        if im is not None:
+            return im, im.width / 2, 0.06 * ppm
     if name not in table:
         return None
     sheet, idx, h = table[name]
@@ -218,7 +278,7 @@ def render_all(ctx, ppm, door_slots, art):
     out = {}
     for key in sorted(ctx.consoles):
         name = key.split("/")[1]
-        if name == "MedScanner":
+        if name == "MedScanner" and not (art == "glacier" and key in GK_CONSOLE_KEYS and console(key, ppm, art)):
             out[key] = medscanner(ppm, night)
             continue
         r = console(key, ppm, art)
