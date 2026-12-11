@@ -42,6 +42,7 @@ STYLES = {
                     "patrol": [("ski", 0.15), ("bild", 0.5), ("fenster", 0.8)], "rental": [("ski", 0.12), ("ski", 0.28), ("ski", 0.44), ("fenster", 0.75)],
                     "rescue": [("bild", 0.4), ("fenster", 0.75)], "sauna": [("laterne", 0.5)]},
         clearing_mat={"avalanche": "trittschnee", "rink": "eis", "snowyard": "piste"},
+        rock_face=None,             # seit 11.12.: gemalte Felsen (rock_field_painted) bilden die Kante selbst
     ),
     "krampus": dict(
         night=True,
@@ -129,9 +130,13 @@ def surroundings_glacier(C, A_, ppm, rnd):
             d.ellipse([P(x - rx * 0.8, y + ry * 1.1), P(x + rx * 0.6, y + ry * 0.2)], fill=(255, 255, 255, 50))
     C.overlay(terrain, blur=0.6)
     if not A_.rocks.is_empty:
-        rock_field(C, A_.rocks.intersection(A_.all), rnd, night=False, walk=A_.walk.union(A_.shells))
+        if WA.has("fels_0"):                                                       # gemalte Felsen (11.12.)
+            rock_field_painted(C, A_, A_.rocks.intersection(A_.all), rnd, ppm)
+        else:
+            rock_field(C, A_.rocks.intersection(A_.all), rnd, night=False, walk=A_.walk.union(A_.shells))
     # Tannen (Stamm im Schnee, Krone darf ueber Mauern ragen, die spaeter darueber gezeichnet werden) und Felsbrocken
-    free = prep(A_.void.difference(A_.rocks.buffer(0.2)).difference(cable_keepout(A_.ctx.layout, ppm)).buffer(-0.15))
+    free = prep(A_.void.difference(A_.rocks.buffer(0.2)).difference(cable_keepout(A_.ctx.layout, ppm))
+                .difference(prop_keepout(A_.ctx.layout, ppm)).buffer(-0.15))
     placed = []
     for _ in range(20000):
         if len(placed) >= 170:
@@ -244,6 +249,110 @@ def rock_field(C, rock, rnd, night=False, walk=None):
                 d.line([P(*pk), P(*q)], fill=(200, 212, 236, 255) if snowy else (40, 44, 58, 255), width=C.px(0.018))
             d.line([P(*q) for q in cs + cs[:1]], fill=(26, 28, 38, 255), width=C.px(0.022), joint="curve")
     C.overlay(fn)
+
+
+def clip_overlay(C, fn, g, blur=0.0):
+    """fn(draw, ox, oy) auf eigener Ebene, nur innerhalb von g sichtbar (Weltgeometrie), optional weich."""
+    if g.is_empty:
+        return
+    r = C.bbox_px(g, 0.1)
+    if r[2] <= r[0] or r[3] <= r[1]:
+        return
+    layer = Image.new("RGBA", (r[2] - r[0], r[3] - r[1]), (0, 0, 0, 0))
+    fn(ImageDraw.Draw(layer, "RGBA"), r[0], r[1])
+    if blur:
+        layer = layer.filter(ImageFilter.GaussianBlur(max(1, blur * C.ppm)))
+    layer.putalpha(ImageChops.multiply(layer.getchannel("A"), C.mask(g, r)))
+    base = C.img.crop(r).convert("RGBA")
+    base.alpha_composite(layer)
+    C.img.paste(base.convert("RGB"), r[:2])
+
+
+def rock_field_painted(C, A_, rock, rnd, ppm):
+    """Gemalter, verschneiter Fels (Glacier, 11.12.): Schnee im Schatten mit Felsflecken als Grund, darauf dicht gestaffelte
+    Felsbrocken aus dem H3-Bogen (Norden zuerst, die suedlichen decken), am Rand zu den Wegen Latschen und kleine Tannen.
+    Kein Bild ragt auf einen Weg: ein Brocken, dessen Bild den Weg beruehrt, wird kleiner versucht oder entfaellt."""
+    walk = A_.walk.union(A_.shells)
+    pkeep = prep(walk.buffer(0.1))
+    pr = prep(rock)
+    ground = rock.buffer(0.35).difference(walk.buffer(0.12)).buffer(0)
+    C.fill_tile(M.tile("schnee", ppm, 24), ground, tone=0.84)
+    x0, y0, x1, y1 = rock.bounds
+    blobs = []
+    for _ in range(int(rock.area * 0.9)):
+        x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+        if not pr.contains(Point(x, y)):
+            continue
+        r = rnd.uniform(0.3, 0.8)
+        pts = [(x + math.cos(a) * r * rnd.uniform(0.8, 1.15), y + math.sin(a) * r * 0.65 * rnd.uniform(0.8, 1.15))
+               for a in [k * math.tau / 10 for k in range(10)]]
+        blobs.append(pts)
+
+    def grund(d, ox, oy):
+        P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+        for pts in blobs:
+            d.polygon([P(*q) for q in pts], fill=(96, 104, 126, 255), outline=(36, 40, 56, 255), width=C.px(0.025))
+            cx = sum(q[0] for q in pts) / len(pts)
+            cy = sum(q[1] for q in pts) / len(pts)
+            top = [(cx + (q[0] - cx) * 0.85, cy + (q[1] - cy) * 0.7 + 0.06) for q in pts if q[1] >= cy - 0.05]
+            if len(top) >= 3:
+                d.polygon([P(*q) for q in top], fill=(236, 242, 252, 255))
+    clip_overlay(C, grund, ground)
+    pool = [k for k, w in (("fels_0", 3), ("fels_3", 2), ("fels_2", 2), ("fels_1", 2), ("fels_4", 2), ("fels_6", 2),
+                           ("fels_7", 1)) for _ in range(w) if WA.has(k)]
+    small = [k for k in ("fels_4", "fels_6", "latsche") if WA.has(k)]
+    cands, y, row = [], y1 + 0.6, 0
+    while y > y0 - 0.6:
+        x = x0 - 0.6 + (row % 2) * 0.7
+        while x < x1 + 0.6:
+            cands.append((x + rnd.uniform(-0.3, 0.3), y + rnd.uniform(-0.2, 0.2), rnd.choice(pool),
+                          rnd.uniform(0.6, 0.9), rnd.random() < 0.5))
+            x += rnd.uniform(0.95, 1.3)
+        y -= 0.65
+        row += 1
+    plants = []
+    edge = rock.boundary.intersection(walk.buffer(0.7))
+    for _ in range(int(edge.length / 0.7)):
+        p = edge.interpolate(rnd.uniform(0, edge.length))
+        k = "latsche" if rnd.random() < 0.75 else "tanne_klein"
+        plants.append((p.x + rnd.uniform(-0.2, 0.2), p.y + rnd.uniform(0.05, 0.35), k,
+                       rnd.uniform(0.7, 1.1) if k == "latsche" else rnd.uniform(0.6, 0.8), rnd.random() < 0.5))
+    for _ in range(int(rock.area / 14)):                                              # einzelne Tannen auf dem Fels
+        x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+        plants.append((x, y, "tanne_klein", rnd.uniform(0.7, 0.95), rnd.random() < 0.5))
+    n = 0
+    for x, y, kind, sc, fl in sorted(cands + plants, key=lambda t: -t[1]):
+        if not pr.contains(Point(x, y)):
+            continue
+        for k, s in ((kind, sc), (rnd.choice(small) if small else kind, 0.75), (small[-1] if small else kind, 0.55)):
+            if not WA.has(k):
+                continue
+            im = WA.sprite(k, ppm, height=WA.KINDS[k][2] * s, flip=fl)
+            w, h = im.width / ppm, im.height / ppm
+            if pkeep.intersects(box(x - w / 2, y - 0.05, x + w / 2, y + h)):
+                continue
+            sh = Image.new("RGBA", (im.width * 2, max(2, im.height // 3)), (0, 0, 0, 0))
+            ImageDraw.Draw(sh).ellipse([im.width * 0.3, sh.height * 0.15, im.width * 1.55, sh.height * 0.9], fill=(50, 70, 130, 70))
+            C.paste_sprite(sh.filter(ImageFilter.GaussianBlur(ppm * 0.1)), x - w / 2 + 0.15, y - 0.35)
+            C.paste_sprite(im, x - w / 2, y - 0.05)
+            n += 1
+            break
+    print(f"  rocks painted: {n} sprites")
+
+
+def prop_keepout(L, ppm):
+    """Bildflaechen der neuen Requisiten (GK_PROPS) samt Rand: dort waechst keine Tanne (sonst steht ein Baum im Bild)."""
+    out = []
+    for kind, s, _m in getattr(L, "GK_PROPS", []):
+        if kind not in WA.KINDS:
+            continue
+        x0, y0, x1, y1 = WA.shape_bounds(s)
+        h = WA.KINDS[kind][2]
+        im = WA.sprite(kind, ppm) if WA.has(kind) else None
+        w = max(im.width / ppm if im is not None else 0, x1 - x0)
+        cx = (x0 + x1) / 2
+        out.append(box(cx - w / 2 - 0.15, y0 - 0.5, cx + w / 2 + 0.15, y0 + h))
+    return unary_union(out) if out else Polygon()
 
 
 def gondola_cable(C, A_, ppm):
@@ -523,6 +632,127 @@ def decor_glacier(C, A_, ppm, rnd):
         horiz = side in "NS"
         mat = box(c.x - w / 2, c.y - 0.25, c.x + w / 2, c.y + 0.25) if horiz else box(c.x - 0.25, c.y - w / 2, c.x + 0.25, c.y + w / 2)
         C.fill_tile(M.tile("riffelblech", ppm, 71), mat.intersection(A_.walk), tone=0.7)
+    decor_glacier_gk(C, A_, ppm, random.Random(23))
+
+
+def decor_glacier_gk(C, A_, ppm, rnd):
+    """Grafik-Durchgang 11.12.: Fussspuren und Skispuren im Schnee, Bande mit Werbeflaechen (ohne Schrift) um die Eisbahn,
+    Messfeld der Wetterstation, Kabel auf dem Boden der Generatorhuette, Warnstreifen um die Seilraeder. Eigener Zufall,
+    damit der Rest des Bodens (Tannen, Felsen) nicht davon abhaengt."""
+    L = A_.ctx.layout
+    clear_u = unary_union(list(A_.clear.values())) if A_.clear else Polygon()
+    paths = A_.outdoor.difference(clear_u).buffer(0)
+    lines = [LineString(p[1]) for p in L.PATHS if len(p[1]) <= 12 and p[0] >= 1.6]
+
+    def spuren(d, ox, oy):
+        P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+        for ln in lines:                                                             # Fussspuren, leicht versetzt
+            off = rnd.uniform(-0.35, 0.35)
+            n = int(ln.length / 0.34)
+            for i in range(n):
+                p = ln.interpolate(i * 0.34 + rnd.uniform(-0.03, 0.03))
+                q = ln.interpolate(min(ln.length, i * 0.34 + 0.1))
+                dx, dy = q.x - p.x, q.y - p.y
+                ll = math.hypot(dx, dy) or 1
+                nx, ny = -dy / ll, dx / ll
+                side = 0.09 if i % 2 else -0.09
+                cx, cy = p.x + nx * (off + side), p.y + ny * (off + side)
+                d.ellipse([P(cx - 0.055, cy + 0.075), P(cx + 0.055, cy - 0.075)], fill=(120, 146, 196, 70))
+        for ln in lines[:4]:                                                         # Skispuren (zwei parallele Linien)
+            off = rnd.uniform(-0.55, 0.55)
+            for side in (-0.08, 0.08):
+                pts = []
+                for i in range(int(ln.length / 0.25) + 1):
+                    p = ln.interpolate(i * 0.25)
+                    q = ln.interpolate(min(ln.length, i * 0.25 + 0.05))
+                    dx, dy = q.x - p.x, q.y - p.y
+                    ll = math.hypot(dx, dy) or 1
+                    w = off + side + 0.12 * math.sin(i * 0.35)
+                    pts.append(P(p.x - dy / ll * w, p.y + dx / ll * w))
+                if len(pts) > 1:
+                    d.line(pts, fill=(110, 140, 196, 80), width=C.px(0.025))
+    clip_overlay(C, spuren, paths.buffer(-0.15))
+    pad = A_.clear.get("avalanche")
+    if pad is not None and not pad.is_empty:                                         # Bogenspuren auf der Lawinenplattform
+        px0, py0, px1, py1 = pad.bounds
+
+        def bogen(d, ox, oy):
+            P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+            for k in range(3):
+                x = px0 + 1.2 + k * 2.2 + rnd.uniform(-0.3, 0.3)
+                for side in (-0.08, 0.08):
+                    pts = [P(x + side + 0.45 * math.sin(t * 0.9 + k), py1 - 0.2 - t * 0.3) for t in range(int((py1 - py0) / 0.3))]
+                    d.line(pts, fill=(110, 140, 196, 70), width=C.px(0.025))
+        clip_overlay(C, bogen, pad.buffer(-0.2))
+    rink = A_.clear.get("rink")
+    if rink is not None and not rink.is_empty:                                       # Bande mit Werbeflaechen
+        band = rink.difference(rink.buffer(-0.22)).buffer(0)
+        rx0, ry0, rx1, ry1 = rink.bounds
+        cols = [(40, 110, 200), (236, 190, 40), (60, 160, 90), (226, 110, 40), (200, 50, 60)]
+
+        def bande(d, ox, oy):
+            P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+            for p in parts(band):
+                d.polygon([P(*q) for q in p.exterior.coords], fill=(238, 242, 248, 255))
+                for hole in p.interiors:
+                    d.polygon([P(*q) for q in hole.coords], fill=(0, 0, 0, 0))
+            for yy, y_in in ((ry1, ry1 - 0.2), (ry0 + 0.2, ry0)):
+                x = rx0 + 1.6
+                k = 0
+                while x + 1.0 < rx1 - 1.4:
+                    d.rectangle([P(x, max(yy, y_in) - 0.03), P(x + 0.95, min(yy, y_in) + 0.03)], fill=cols[k % len(cols)] + (255,),
+                                outline=(30, 34, 46, 255), width=max(1, C.px(0.012)))
+                    x += 1.25
+                    k += 1
+            for p in parts(rink.buffer(-0.22)):
+                d.line([P(*q) for q in p.exterior.coords], fill=(200, 40, 50, 255), width=C.px(0.04), joint="curve")
+            for p in parts(rink):
+                d.line([P(*q) for q in p.exterior.coords], fill=(30, 34, 46, 255), width=C.px(0.03), joint="curve")
+        clip_overlay(C, bande, rink.buffer(0.02))
+    wx = A_.inner.get("weather")
+    if wx is not None:                                                               # Messfeld: helleres Feld, niedrige Pfosten mit Seil
+        field = box(7.0, 9.55, 10.35, 12.75).intersection(wx)
+        C.fill_tile(M.tile("trittschnee", ppm, 25), field, tone=0.97)
+
+        def mess(d, ox, oy):
+            P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+            ring = list(field.exterior.coords)
+            d.line([P(*q) for q in ring], fill=(200, 60, 50, 255), width=C.px(0.025))
+            for i in range(len(ring) - 1):
+                (ax, ay), (bx, by) = ring[i], ring[i + 1]
+                n = max(1, int(math.hypot(bx - ax, by - ay) / 0.7))
+                for j in range(n):
+                    x, y = ax + (bx - ax) * j / n, ay + (by - ay) * j / n
+                    d.rectangle([P(x - 0.035, y + 0.16), P(x + 0.035, y)], fill=(250, 250, 250, 255), outline=(30, 34, 46, 255), width=1)
+                    d.rectangle([P(x - 0.035, y + 0.16), P(x + 0.035, y + 0.1)], fill=(200, 60, 50, 255))
+        C.overlay(mess)
+    gen = A_.inner.get("generator")
+    if gen is not None:                                                              # Kabel vom Aggregat zu Kasten, Stecktafel und Trommel
+        cables = [[(19.2, -1.55), (19.6, -2.0), (20.1, -2.9), (20.4, -3.7)],
+                  [(18.9, -1.5), (18.0, -1.6), (17.2, -1.4), (16.3, -1.25)],
+                  [(19.0, -1.55), (18.4, -2.1), (17.9, -2.45)]]
+
+        def kabel(d, ox, oy):
+            P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+            for cpts in cables:
+                pts = [P(*q) for q in cpts]
+                d.line(pts, fill=(24, 26, 32, 255), width=C.px(0.07), joint="curve")
+                d.line(pts, fill=(90, 96, 110, 255), width=max(1, C.px(0.018)), joint="curve")
+            d.ellipse([P(18.2, -3.2), P(18.9, -3.55)], fill=(40, 40, 50, 60))         # Oelfleck
+        clip_overlay(C, kabel, gen)
+    for kd, s, _m in L.PROPS:                                                        # Warnstreifen um die Seilraeder
+        if kd != "seilrad":
+            continue
+        _c, cx, cy, _r = s
+        ring = box(cx - 1.55, cy - 1.1, cx + 1.55, cy + 0.85).difference(box(cx - 1.3, cy - 0.85, cx + 1.3, cy + 0.6))
+
+        def warn(d, ox, oy, cx=cx, cy=cy):
+            P = lambda x, y: (C.P(x, y)[0] - ox, C.P(x, y)[1] - oy)
+            d.rectangle([P(cx - 1.6, cy + 0.9), P(cx + 1.6, cy - 1.15)], fill=(236, 196, 40, 255))
+            for k in range(-12, 13):
+                x = cx + k * 0.25
+                d.polygon([P(x, cy + 0.9), P(x + 0.12, cy + 0.9), P(x + 0.12 - 2.05, cy - 1.15), P(x - 2.05, cy - 1.15)], fill=(30, 30, 36, 255))
+        clip_overlay(C, warn, ring.intersection(A_.walk))
 
 
 # ------------------------------------------------------------------ Schatten, Waende
@@ -608,7 +838,9 @@ def faces(C, A_, ppm, st):
                 elif A_.band.buffer(0.1).contains(Point(mx, y + 0.1)):
                     continue                                                         # Budenring: die Buden stehen davor
                 elif A_.rocks.buffer(0.4).contains(Point(mx, y + 0.3)):
-                    style, hmax = "felswand", 0.9
+                    if st.get("rock_face", ("felswand", 0.9)) is None:
+                        continue
+                    style, hmax = st.get("rock_face", ("felswand", 0.9))
                 else:
                     style, hmax = st.get("outdoor_face", ("schneewall", 0.55))
                 fh = NORTH_FACE if in_house else (0.5 if north_shell else face_depth(psolid, xa, xb, y, hmax))
@@ -660,6 +892,8 @@ def lights(C, A_, night):
             out.append((x1, cy, 2.2, (255, 200, 120), 0.5))
         elif kd == "laterne":
             out.append((cx, cy + 0.3, 3.2, (255, 196, 110), 0.6))
+        elif kd == "laterne_gl":                                                      # Glacier, Tag: schwacher Schein
+            out.append((cx, cy + 0.3, 2.0, (255, 200, 120), 0.3))
         elif kd.startswith("bude") or kd == "maronistand":
             out.append((cx, cy, 2.6, (255, 170, 90), 0.5))
         elif kd == "baum":

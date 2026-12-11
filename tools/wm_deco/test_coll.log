@@ -1,0 +1,21 @@
+05:22:02 warte seit 300s auf die Sperre (Winter-MF (gpu, 59318-26939), seit 2026-12-11 05:18:06: bash)
+05:27:05 warte seit 600s auf die Sperre (Winter-MF (gpu, 60371-19891), seit 2026-12-11 05:22:55: bash)
+05:32:07 warte seit 900s auf die Sperre (Winter-MF (gpu, 61401-32673), seit 2026-12-11 05:27:39: bash)
+05:37:10 warte seit 1200s auf die Sperre (Winter-GB (spiel, 51570-12532), seit 2026-12-11 05:36:21: bash)
+05:42:13 warte seit 1500s auf die Sperre (Winter-GB (spiel, 51551-6196), seit 2026-12-11 05:41:01: bash)
+05:47:17 warte seit 1800s auf die Sperre (Winter-GB (spiel, 65301-3304), seit 2026-12-11 05:46:52: bash)
+05:52:19 warte seit 2100s auf die Sperre (Winter-GB (spiel, 66264-19065), seit 2026-12-11 05:52:05: bash)
+05:57:22 warte seit 2400s auf die Sperre (Winter-MF (spiel, 65847-16508), seit 2026-12-11 05:55:43: bash)
+06:02:24 warte seit 2700s auf die Sperre (Winter-WD (spiel, 62632-6215), seit 2026-12-11 05:58:43: bash)
+== Atlas
+    0 Fehler
+    4 Warnung(en)
+== Cold Case
+    0 Fehler
+    0 Warnung(en)
+Bau in Ordnung
+Test gestartet: PID 25900, DLL aus D:\programmieren\2025\Amogus\Tracker V2\Tracker\Mod stuff\TOR Mod\UnknownsAtlas
+Autotest meldet 'diag: all done', Lauf endet vorzeitig
+DLL, Config, Log, Asset-Cache, Bilder und AppData zurueckgelegt und per SHA256 geprueft
+Lauf beendet, Status 0, Ergebnisse: D:/programmieren/2025/Amogus/Tracker V2/Tracker/Mod stuff/TOR Mod/UnknownsAtlas/tools/hive/_out/winter_md_coll
+620

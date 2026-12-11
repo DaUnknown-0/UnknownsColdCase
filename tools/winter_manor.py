@@ -91,6 +91,7 @@ def fix_collision(cs):
 # VillaLarge.g.cs, nur wo die Weihnachtsdeko aus winter_xmas.py im Weg steht, rueckt die Konsole hier ab). Weltmeter.
 WINTER_CONSOLES = {
     "Electrical/FixWiringConsole/0": (-16.35, -7.10),    # Chapel: im Sommer an der Nordwand, dort steht der Adventskranz
+    "LowerEngine/MakeBurger/0": (-11.50, 12.00),         # Kitchen: Bake Cookies am Lebkuchentisch statt am Herd (winter_xmas.py CONSOLE)
 }
 
 
@@ -170,6 +171,14 @@ def snow_tile(img, wx0, wy0, ppm, indoor, seed, bounds):
     cover = np.clip(0.72 + 0.24 * drift, 0, 1) * m                                   # fleckig, nie ganz voll
     fine = ndimage.gaussian_filter(rnd.standard_normal((h, w)).astype(np.float32), 1.2) * 4.0
     tone = np.clip(0.5 + 1.05 * lum / 255.0 + 0.12 * (drift - 0.5), 0.42, 1.12)
+    # Baumkronen am Kartenrand (sehr dunkles Gruen) sahen verschneit wie ein grauer Schatten aus (User 09.12.). Sie werden
+    # als verschneite Kronen aufgehellt: helle Kuppen, die Luecken dazwischen bleiben etwas dunkler.
+    green = ((lum < 42) & (a[..., 1] - a[..., 0] > 4)).astype(np.float32)
+    near = ndimage.gaussian_filter(green, 0.35 * ppm) > 0.06                         # auch die schwarzen Luecken zwischen den Kronen
+    woods = ndimage.gaussian_filter(((lum < 42) & near).astype(np.float32), 2.0)
+    crown = np.clip(0.74 + 2.4 * ndimage.gaussian_filter(lum, 1.5) / 255.0 + 0.06 * (drift - 0.5), 0.84, 1.04)
+    tone = tone * (1 - woods) + crown * woods
+    cover = np.clip(cover + 0.2 * woods * m, 0, 1)
     snow = SNOW[None, None, :] * tone[..., None] + (detail * 1.1 + fine)[..., None]
     sparkle = (rnd.random((h, w)) > 0.9994) & (lum > 60)                             # Glitzern im Mondlicht
     snow[sparkle] = (238, 244, 255)
@@ -253,9 +262,28 @@ def brand():
 
 # ------------------------------------------------------------------ Ablauf
 
+def floor_only():
+    """Nur die Bodenkacheln neu verschneien (Vorlagen aus Unknown's Halloween, Lage aus den vorhandenen Winterdaten).
+    Objekte, Konsolen, Aufgabenbilder und Kartendaten bleiben unberuehrt."""
+    text = OUT_CS.read_text(encoding="utf-8")
+    ppm, _pppm, tiles, _props = parse(text)
+    indoor = indoor_geom()
+    bounds = tuple(float(v) for v in re.search(r"MinX = (-?[0-9.]+)f, MinY = (-?[0-9.]+)f, MaxX = (-?[0-9.]+)f, MaxY = (-?[0-9.]+)f", text).groups())
+    for idx, wx, wy, w, h in tiles:
+        img = Image.open(SRC_RES / f"villa_floor_{idx}.jpg").convert("RGB")
+        if img.size != (w, h):
+            raise SystemExit(f"villa_floor_{idx}.jpg: Vorlage {img.size} passt nicht zu den Winterdaten {(w, h)}")
+        img, _changed = snow_tile(img, wx, wy, ppm, indoor, seed=idx, bounds=bounds)
+        img.save(OUT / f"villa_floor_{idx}.jpg", quality=90)
+    print(f"floor only: {len(tiles)} tiles")
+
+
 def main(argv):
     if "--fix-only" in argv:
         OUT_CS.write_text(fix_collision(OUT_CS.read_text(encoding="utf-8")), encoding="utf-8")
+        return
+    if "--floor-only" in argv:
+        floor_only()
         return
     text = SRC_CS.read_text(encoding="utf-8")
     ppm, pppm, tiles, props = parse(text)

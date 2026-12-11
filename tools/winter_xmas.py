@@ -8,6 +8,10 @@
 # (Resources/wmanor/villa_props_<n>.png, n = naechster freier Index) und schreibt WinterManor/WinterManorXmas.g.cs mit den
 # Eintraegen fuer AtlasMapDef.Props und kleinen Glas-Sperren am Fuss der grossen Stuecke.
 #
+# Der Lebkuchentisch ist seit 09.12. die Konsole von "Bake Cookies" (User: "Plaetzchen backen als task"): sein Bild liegt in
+# einem eigenen Konsolen-Atlas (villa_consoles_<m>.png), der Herd, an dem die Aufgabe im Sommer haengt, bleibt als Moebel
+# stehen (Bild aus dem Konsolen-Atlas der Karte in den Deko-Atlas kopiert). WinterManor.cs setzt beides beim Kartenbau ein.
+#
 #   python tools/winter_xmas.py
 
 import re
@@ -45,7 +49,6 @@ PLACES = [
     ("xmas_geschenke", 3.9, 1.4),       # davor
     ("xmas_nussknacker", -4.5, 2.4),    # Eingangshalle, Westseite
     ("xmas_baum_klein", -3.0, 13.0),    # Seance-Salon links neben dem Kamin
-    ("xmas_lebkuchenhaus", -11.6, 12.4),  # Kueche
     ("xmas_adventskranz", -14.5, -6.6),   # Kapelle
     ("xmas_festtafel", 11.0, -5.6),     # Arbeitszimmer
     ("xmas_geschenke", 10.4, 3.1),      # Trophaeenzimmer
@@ -55,6 +58,21 @@ PLACES = [
     ("xmas_rentier_b", 17.8, -18.2),    # Brunnenhof
     ("xmas_schneemann", 21.5, 7.2),     # Terrasse
 ]
+
+# Konsole am Lebkuchentisch: Art, Konsolen-Schluessel, Mitte x, Standlinie y. Der Tisch steht 0,4 m suedlicher als bis 09.12.,
+# damit er von Fuel Engines (-13,30 / 13,25) und Upload Data (-9,35 / 12,00) je mehr als 2 m entfernt ist.
+CONSOLE = ("xmas_lebkuchenhaus", "LowerEngine/MakeBurger/0", -11.5, 12.0)
+STOVE_DEPTH = 0.6   # Tiefe der Sperre unter dem Herd (bis an die Nordwand der Kueche)
+
+
+def console_row(data, key):
+    m = re.search(r'\("' + re.escape(key) + r'", (\d+), (\d+), (\d+), (\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f\)', data)
+    return [int(v) for v in m.groups()[:5]] + [float(v) for v in m.groups()[5:]]
+
+
+def console_at(data, key):
+    m = re.search(r'\["' + re.escape(key) + r'"\] = new\((-?[0-9.]+)f, (-?[0-9.]+)f\)', data)
+    return float(m.group(1)), float(m.group(2))
 
 
 def sprite(cell, height):
@@ -97,8 +115,14 @@ def main():
         im, pad = sprite(cells[idx], height)
         images.append((k, im))
         pads[k] = pad
-    atlas, pos = pack(images)
     data = DATA_CS.read_text(encoding="utf-8")
+    # Herd: Bild der Sommer-Konsole als Moebel in den Deko-Atlas
+    ckind, ckey, ccx, cbase = CONSOLE
+    sa, sx, sy, sw, sh, spx, spy = console_row(data, ckey)
+    src = Image.open(OUT / f"villa_consoles_{sa}.png").convert("RGBA")
+    stove = src.crop((sx, src.height - sy - sh, sx + sw, src.height - sy))
+    images.append(("herd", stove))
+    atlas, pos = pack(images)
     block = data[data.index("Props ="):data.index("};", data.index("Props ="))]
     n = max(int(a) for a in re.findall(r'\("[a-z_0-9]+", (\d+),', block)) + 1
     atlas.save(OUT / f"villa_props_{n}.png", optimize=True)
@@ -130,13 +154,33 @@ def main():
         gw = KINDS[kind][2]
         if gw > 0:
             glass.append((cx - gw / 2, base - 0.05, cx + gw / 2, base + 0.35))
-    L += ["    };", "", "    // Glas-Sperren am Fuss der grossen Stuecke (man laeuft nicht durch den Baum)",
+    # Herd an seinem alten Platz; die Sperre deckt genau seine Grundflaeche (dann sortiert Atlas ihn an der Hinterkante)
+    hx, hy = console_at(data, ckey)
+    x, top = pos["herd"]
+    f0, f1 = hx - sw * 0.45 / PPM, hx + sw * 0.45 / PPM
+    L.append(f'        ("herd", {n}, {x}, {atlas.height - top - sh}, {sw}, {sh}, {hx - spx * sw / PPM:.3f}f, {hy - spy * sh / PPM:.3f}f, '
+             f'{hy:.3f}f, {f0:.3f}f, {f1:.3f}f),')
+    glass.append((f0, hy, f1, hy + STOVE_DEPTH))
+    # Lebkuchentisch als Konsole: eigener Konsolen-Atlas hinter denen der Karte
+    table, pad = sprite(cells[KINDS[ckind][0]], KINDS[ckind][1])
+    m = max(int(a) for a in re.findall(r'\("[A-Za-z/0-9]+", (\d+), \d+, \d+, \d+, \d+, [0-9.]+f, [0-9.]+f\)', data)) + 1
+    side = int(2 ** np.ceil(np.log2(max(table.size))))
+    catlas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    catlas.alpha_composite(table, (0, 0))
+    catlas.save(OUT / f"villa_consoles_{m}.png", optimize=True)
+    L += ["    };", "",
+          f"    // Konsole von \"Bake Cookies\" am Lebkuchentisch (Atlas villa_consoles_{m}.png) und ihr Platz",
+          "    public static readonly (string Key, int Atlas, int X, int Y, int W, int H, float PivotX, float PivotY) BakeConsole =",
+          f'        ("{ckey}", {m}, 0, {side - table.height}, {table.width}, {table.height}, 0.5000f, {pad / table.height:.4f}f);',
+          f"    public static readonly Vector2 BakeConsoleAt = new({ccx:.3f}f, {cbase:.3f}f);",
+          "", "    // Glas-Sperren am Fuss der grossen Stuecke (man laeuft nicht durch den Baum)",
           "    public static readonly Vector2[][] Glass =", "    {"]
     for x0, y0, x1, y1 in glass:
         L.append(f"        new Vector2[] {{ new({x0:.3f}f, {y0:.3f}f), new({x1:.3f}f, {y0:.3f}f), new({x1:.3f}f, {y1:.3f}f), new({x0:.3f}f, {y1:.3f}f) }},")
     L += ["    };", "}", ""]
     OUT_CS.write_text("\n".join(L), encoding="utf-8")
-    print(f"atlas villa_props_{n}.png {atlas.size}, {len(PLACES)} placements, {len(glass)} glass blocks -> {OUT_CS.name}")
+    print(f"atlas villa_props_{n}.png {atlas.size}, {len(PLACES)} placements + stove, {len(glass)} glass blocks, "
+          f"console atlas villa_consoles_{m}.png {catlas.size} -> {OUT_CS.name}")
 
 
 if __name__ == "__main__":

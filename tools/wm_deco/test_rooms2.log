@@ -1,0 +1,20 @@
+06:33:28 warte seit 300s auf die Sperre (Winter-GF (gpu, 71265-19092), seit 2026-12-11 06:30:23: bash)
+06:38:30 warte seit 600s auf die Sperre (Winter-GF (gpu, 71962-2311), seit 2026-12-11 06:35:10: bash)
+06:43:33 warte seit 900s auf die Sperre (Winter-GF (gpu, 72496-10399), seit 2026-12-11 06:42:30: bash)
+06:48:36 warte seit 1200s auf die Sperre (Winter-GF (gpu, 73683-30626), seit 2026-12-11 06:46:48: bash)
+06:53:38 warte seit 1500s auf die Sperre (Winter-GF (gpu, 74307-9115), seit 2026-12-11 06:51:06: bash)
+06:58:41 warte seit 1800s auf die Sperre (Winter-GF (gpu, 74991-12118), seit 2026-12-11 06:55:55: bash)
+07:03:43 warte seit 2100s auf die Sperre (Winter-GF (gpu, 75605-27675), seit 2026-12-11 07:00:14: bash)
+07:08:46 warte seit 2400s auf die Sperre (Winter-GF (gpu, 76211-25160), seit 2026-12-11 07:04:32: bash)
+07:13:48 warte seit 2700s auf die Sperre (Winter-WD (spiel, 70197-10830), seit 2026-12-11 07:13:13: bash)
+07:18:51 warte seit 3000s auf die Sperre (Winter-WD (spiel, 78061-11365), seit 2026-12-11 07:17:21: bash)
+07:23:53 warte seit 3300s auf die Sperre (Winter-GF (spiel, 77528-6759), seit 2026-12-11 07:23:47: bash)
+== Atlas
+    0 Fehler
+    0 Warnung(en)
+== Cold Case
+    0 Warnung(en)
+    1 Fehler
+D:\programmieren\2025\Amogus\Tracker V2\Tracker\Mod stuff\TOR Mod\UnknownsColdCase\WinterManor\WinterSummonSetup.cs(113,21): error CS0234: Der Typ- oder Namespacename "Deputy" ist im Namespace "TheOtherRoles" nicht vorhanden. (Möglicherweise fehlt ein Assemblyverweis.) [D:\programmieren\2025\Amogus\Tracker V2\Tracker\Mod stuff\TOR Mod\UnknownsColdCase\UnknownsColdCase.csproj]
+Fehler beim Buildvorgang.
+BAU FEHLGESCHLAGEN: Cold Case
