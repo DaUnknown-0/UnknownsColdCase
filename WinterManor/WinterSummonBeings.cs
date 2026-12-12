@@ -88,6 +88,12 @@ internal static partial class WinterSummon
     private static readonly Dictionary<byte, float> AloneSince = new();
     private static Vector2 _lastSent;
     private static float _lastSentAt, _nextLoneScan;
+    // Hostwechsel mitten im Auftritt: war dieser Client im letzten Takt schon Host? Ein neuer Host fuehrt das Wesen nur
+    // weiter, wenn der alte sich vor hoechstens TakeoverMax gemeldet hat. Die uebrigen Clients blenden es nach 4 s
+    // Funkstille aus und nehmen danach keine Bewegung mehr an: ein spaeter uebernommenes Wesen liefe bei ihnen unsichtbar
+    // weiter und holte trotzdem Spieler.
+    private static bool _hostBefore;
+    private const float TakeoverMax = 2.5f;
 
     internal static bool BeingActive => _beingStart >= 0f;
 
@@ -109,6 +115,7 @@ internal static partial class WinterSummon
         });
         _target = 255; _marked = 255; _nextTarget = 0f; _nextSend = 0f; _markCooldown = 0f; _waypoint = 0;
         _lastSentAt = 0f; _nextLoneScan = 0f;
+        _hostBefore = Host();
         AloneSince.Clear();
         BeingViewStart();
         BeingSound(true);
@@ -138,8 +145,21 @@ internal static partial class WinterSummon
         BlizzardView(now, dt);
         if (_beingStart < 0f) return;
         if (meeting) { EndBeing(true); return; }
-        if (Host() && _leaveAt < 0f) HostBeingTick(dt, now);
-        else if (!Host() && _leaveAt < 0f && Moves() && now - _lastHeard > 4f) EndBeing(false);   // der Host ist verstummt
+        bool host = Host();
+        if (host && !_hostBefore && _leaveAt < 0f)
+        {
+            // gerade Host geworden (der alte ist gegangen)
+            float silent = now - _lastHeard;
+            if (Moves() && silent > TakeoverMax)
+            {
+                Log($"new host: {Name(_being)} was silent for {silent:F1} s, it leaves");
+                HostGone();
+            }
+            else Log($"new host: {Name(_being)} goes on at {_pos.x:F1},{_pos.y:F1} ({_taken} taken, silent for {silent:F1} s)");
+        }
+        _hostBefore = host;
+        if (host && _leaveAt < 0f) HostBeingTick(dt, now);
+        else if (!host && _leaveAt < 0f && Moves() && now - _lastHeard > 4f) EndBeing(false);   // der Host ist verstummt
         if (_leaveAt >= 0f && now - _leaveAt > FadeSecs) { EndBeing(true); return; }
         BeingViewTick(dt, now);
     }
@@ -389,7 +409,15 @@ internal static partial class WinterSummon
     {
         if (_beingStart < 0f || _leaveAt >= 0f) return;
         _netPos = at;
-        if (!Host()) _pos = at;                                // ein neuer Host uebernimmt das Wesen dort, wo es steht
+        if (!Host())
+        {
+            _pos = at;                                         // ein neuer Host uebernimmt das Wesen dort, wo es steht
+            // ... und die Yule Cat an der Stelle ihrer Runde: Wegpunkte mitzaehlen wie der Host (der zaehlt bei 0,3 m weiter;
+            // hier kommen nur fuenf Positionen je Sekunde an, deshalb 0,6 m). Sonst liefe sie nach einem Hostwechsel zum
+            // ersten Wegpunkt zurueck und begaenne die Runde von vorn.
+            if (_being == WinterBeing.YuleCat)
+                while (_waypoint < CatRoute.Length && Vector2.Distance(at, CatRoute[_waypoint]) < 0.6f) _waypoint++;
+        }
         _lastHeard = Time.time;
     }
 

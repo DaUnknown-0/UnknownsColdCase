@@ -272,13 +272,24 @@ internal static partial class WinterSummon
         return sr;
     }
 
+    /// <summary>Streckt ein Bodenbild auf Breite und Hoehe in Weltmetern (ungleichmaessig, das Sprite bleibt wie es ist).</summary>
+    private static void FitTo(SpriteRenderer sr, float w, float h)
+    {
+        if (sr == null || sr.sprite == null) return;
+        var size = sr.sprite.bounds.size;
+        if (size.x < 0.01f || size.y < 0.01f) return;
+        sr.transform.localScale = new Vector3(w / size.x, h / size.y, 1f);
+    }
+
     private static void BuildView()
     {
         _circleSr = Make("SummonCircle", CircleSprite(), new Vector3(Center.x, Center.y, FloorZ - 1.4f));
+        FitTo(_circleSr, CircleW, CircleH);                        // auf den Teppich gestreckt (das Bild selbst ist flacher)
         _frostSr = Make("SummonFrost", FrostSprite(), new Vector3(Center.x, Center.y, FloorZ - 1.45f));
+        FitTo(_frostSr, CircleW * 0.88f, CircleH * 0.74f);
         _frostSr.color = new Color(1f, 1f, 1f, 0f);
         _circleGlow = Make("SummonCircleGlow", Glow(), new Vector3(Center.x, Center.y, FloorZ - 1.5f));
-        _circleGlow.transform.localScale = new Vector3(4.2f, 2.8f, 1f);
+        _circleGlow.transform.localScale = new Vector3(4.6f, 3.2f, 1f);
         _circleGlow.color = new Color(0.6f, 0.85f, 1f, 0f);
         for (int k = 0; k < 5; k++)
         {

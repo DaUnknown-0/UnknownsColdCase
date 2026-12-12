@@ -327,19 +327,24 @@ namespace UnknownsColdCase {
         internal static string KindFile(int k) =>
             "cookie_" + new string(WinterCookies.KindNames[k].ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray()) + ".png";
 
+        // The pictures come from the asset repository (package "cookies_art", ColdCaseAssets); only the menu icon is in the
+        // DLL. Asked for before the package is there (first start, download still running), a cookie gets its plain
+        // runtime drawing; ArtArrived throws those away once the package is there.
         internal static byte[] ReadCookieRes(string file) {
-            try {
-                using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(CookieRes + file);
-                if (stream == null) return null;
-                var data = new byte[stream.Length];
-                int read = 0;
-                while (read < data.Length) {
-                    int n = stream.Read(data, read, data.Length - read);
-                    if (n <= 0) break;
-                    read += n;
-                }
-                return read == data.Length ? data : null;
-            } catch { return null; }
+            try { return ColdCaseAssets.Read(CookieRes + file); } catch { return null; }
+        }
+
+        private static bool artWaiting;
+
+        // Built something without the pictures: build it again when they arrive.
+        private static void WaitForArt() {
+            if (artWaiting || ColdCaseAssets.Ready("cookies_")) return;
+            artWaiting = true;
+            ColdCaseAssets.WhenReady("cookies_", () => {
+                artWaiting = false;
+                kindTex = null; kindSprites = null; kindIsPicture = null;
+                cardTried = false; cardSprite = null;
+            });
         }
 
         // PNG -> DXT5 with mipmaps and without a CPU copy (same diet as the costume hats).
@@ -369,7 +374,7 @@ namespace UnknownsColdCase {
             if (cardTried) return cardSprite;
             cardTried = true;
             var tex = LoadCookieTexture("cookie_card.png");
-            if (tex == null) return null;
+            if (tex == null) { WaitForArt(); return null; }
             cardSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
             cardSprite.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return cardSprite;
@@ -415,6 +420,7 @@ namespace UnknownsColdCase {
                 kindSprites[k] = s;
             }
             kindIsPicture = isPic;
+            if (isPic.Any(pic => !pic)) WaitForArt();
         }
 
         // Only when a picture is missing from the resources: a plain round cookie, tinted per kind.

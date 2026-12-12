@@ -3,21 +3,22 @@
 //
 // ColdCaseAssets - die grossen Bilder kommen aus dem Asset-Repo statt aus der DLL (Muster: Atlas' AtlasAssetStore).
 //
-// Kopie des Halloween-Stores (06.11.2026, Cold Case ist eigenstaendig). Solange das Asset-Repo privat ist, ist der Katalog
-// leer und alle Bilder sind in der DLL eingebettet; spaeter liegen Kostueme und Karten in Paketen (.hwp, Liste in ColdCaseAssetCatalog.g.cs, erzeugt von
-// tools/build_assets_repo.py) im Ordner BepInEx/coldcase-assets. Ablauf:
+// Seit 12.12.2026 stecken die Bilder nicht mehr in der DLL (Vorgabe: die DLL so klein wie moeglich, ein Mod-Update soll nicht
+// alle Bilder neu laden): Kostueme, Karten, Minispielbilder, Beschwoerungskreis, Haustiere und Plaetzchen liegen in Paketen
+// (.hwp, Liste in ColdCaseAssetCatalog.g.cs, erzeugt von tools/build_assets_repo.py) im Ordner BepInEx/coldcase-assets.
+// In der DLL bleiben map.json, Kartenknopf und -symbol je Karte und das Menuesymbol der Plaetzchen. Ablauf:
 //   - Start (aus Load, vor PatchAll): Pakete, deren Groesse und Zeitstempel zum zuletzt bestaetigten Stand passen
 //     (verified.txt), gelten sofort als da; damit stehen Kostueme und Karten beim normalen Start ohne Warten bereit.
 //     Danach prueft ein Hintergrund-Task jedes Paket voll (SHA-256); was fehlt oder abweicht, wird geladen.
 //   - Download: raw.githubusercontent.com am Katalog-Tag, anonym (klappt, sobald das Repo oeffentlich ist), im
 //     Hintergrund, vier gleichzeitig, Wiederholung mit Pause. Antwortet das Repo mit 401/403/404 (privat oder noch
 //     nicht angelegt), schreibt der Store EINE Zeile ins Log und versucht es erst beim naechsten Start wieder; die
-//     Mod laeuft dann ohne Kostueme und ohne die beiden Karten.
+//     Mod laeuft dann ohne Kostueme, Winterkarten und Haustiere.
 //   - Wer etwas braucht, fragt Ready("hats_") usw. oder meldet sich mit WhenReady an (Kostueme, Karten melden sich
 //     dann nachtraeglich an, sobald ihre Pakete da sind).
 //   - Aufraeumen: sind alle Pakete bestaetigt, loescht der Store im eigenen Ordner alles, was nicht zum Katalog
 //     gehoert (alte Pakete, Fremddateien); halbe Downloads (.part) beim Start. Nie ausserhalb des Ordners.
-// Lesen: Open/Read/Exists nehmen den Ressourcennamen ("UnknownsColdCase.Resources.hats.hw_freddy_1.png"); zuerst
+// Lesen: Open/Read/Exists nehmen den Ressourcennamen ("UnknownsColdCase.Resources.hats.hw_santa_1.png"); zuerst
 // die DLL, dann die bestaetigten Pakete. ResourceAssembly verpackt das fuer Atlas (AtlasMapDef.ResourceAssembly).
 //
 // Paketformat HWP1: "HWP1", uint32 Anzahl, je Eintrag uint16 Namenslaenge, Name (UTF-8, ohne
@@ -122,7 +123,7 @@ internal static class ColdCaseAssets
         return e != null && e.Url != null && Confirmed(e);
     }
 
-    /// <summary>Die Dateinamen eines bestaetigten Pakets ("hats.hw_freddy_1.png" ...), sonst leer.</summary>
+    /// <summary>Die Dateinamen eines bestaetigten Pakets ("hats.hw_santa_1.png" ...), sonst leer.</summary>
     internal static List<string> PackageFiles(string name)
     {
         lock (Gate)
@@ -141,7 +142,7 @@ internal static class ColdCaseAssets
         lock (Queue) Queue.Remove(name);
     }
 
-    /// <summary>Alle Pakete, deren Name mit prefix beginnt ("hats_", "lodge_", "market_"), bestaetigt?</summary>
+    /// <summary>Alle Pakete, deren Name mit prefix beginnt ("hats_", "glacier_", "wmanor_", "pets_"), bestaetigt?</summary>
     internal static bool Ready(string prefix)
     {
         lock (Gate)

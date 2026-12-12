@@ -66,6 +66,12 @@ internal static partial class WinterSummon
     {
         internal int ForceFace = -1;
         internal byte Spare = 255;
+        /// <summary>Nachgestellter Hostwechsel: solange gesetzt, ist dieser Client kein Host (WinterSummon.Host).</summary>
+        internal bool AsClient;
+        private bool _emu;                 // ein Ersatz-Host fuehrt die Yule Cat weiter und meldet ihre Position wie SubMove
+        private Vector2 _emuPos;
+        private int _emuWp;
+        private float _emuNext;
 
         private readonly List<(float Delay, Action Do, Func<bool> Until, string Name, float Limit)> _plan = new();
         private int _i;
@@ -268,6 +274,46 @@ internal static partial class WinterSummon
                 DiagRearm();
             });
 
+            // 9c. Hostwechsel mitten in der Runde der Katze, nachgestellt (ein lokales Spiel kann den Host nicht wechseln):
+            // 14 s lang ist dieser Client nur Client, ein Ersatz-Host fuehrt die Katze und meldet sie wie der echte. Danach
+            // uebernimmt er wieder: die Katze muss an ihrer Stelle der Runde weiterlaufen und die Runde beenden.
+            LightAll(order);
+            Add(0.2f, () => { _lapStart = Time.time; RequestCall(WinterBeing.YuleCat); });
+            Add(14f, () =>
+            {
+                // _lastHeard zaehlt nur bei Clients (OnMove): hier neu ansetzen, sonst gilt der Host sofort als verstummt
+                _emuPos = _pos; _emuWp = _waypoint; _emuNext = 0f; _emu = true; AsClient = true; _lastHeard = Time.time;
+                Info($"takeover: now only a client at waypoint {_waypoint}, a stand-in host walks the cat on");
+            });
+            Add(14f, () =>
+            {
+                Info($"takeover: the client counted waypoint {_waypoint}, the stand-in host {_emuWp} (want equal), cat at {_pos.x:F1},{_pos.y:F1}");
+                if (_waypoint != _emuWp) Fail("the client lost the cat's place on her lap");
+                AsClient = false; _emu = false;
+            });
+            Wait(() => !BeingActive, "cat lap after the takeover", 80f);
+            Add(0.2f, () =>
+            {
+                Info($"takeover: lap {Time.time - _lapStart:F0} s, waypoint {_waypoint} of {CatRoute.Length} (want all), at {_pos.x:F1},{_pos.y:F1}");
+                if (_waypoint < CatRoute.Length) Fail("the cat did not finish her lap after the takeover");
+                DiagRearm();
+            });
+            // 9d. spaete Uebernahme: der alte Host ist 3 s stumm (mehr als TakeoverMax, die Clients blenden bei 4 s aus), dann
+            // wird dieser Client Host: das Wesen muss gehen statt bei den anderen unsichtbar weiterzulaufen.
+            Add(0.2f, () => { Snap(_lp, far[0]); for (int i = 0; i < _d.Count; i++) if (!Dead(_d[i])) Snap(_d[i], far[i % far.Length]); });
+            LightAll(order);
+            Add(0.2f, () => RequestCall(WinterBeing.Krampus));
+            Add(3.0f, () => { AsClient = true; _emu = false; _lastHeard = Time.time; Info($"late takeover: the host falls silent, being {BeingActive} (want True)"); });
+            Add(3.0f, () => AsClient = false);
+            Add(0.3f, () =>
+            {
+                bool leaving = !BeingActive || _leaveAt >= 0f;
+                Info($"late takeover: the being leaves {leaving} (want True)");
+                if (!leaving) Fail("a being taken over late went on");
+            });
+            Wait(() => !BeingActive, "the Krampus gone after the late takeover");
+            Add(0.5f, () => DiagRearm());
+
             // 10. Meeting mitten im Auftritt (alle Dummys weit weg, damit der Krampus beim Meeting noch sucht)
             Add(0.2f, () => { for (int i = 0; i < _d.Count; i++) if (!Dead(_d[i])) Snap(_d[i], far[i % far.Length]); });
             LightAll(order);
@@ -312,6 +358,17 @@ internal static partial class WinterSummon
                 try { Plan(); } catch (Exception e) { Fail("plan: " + e); _i = int.MaxValue; return; }
                 _next = now + 0.1f;
             }
+            if (AsClient && _emu && BeingActive)
+            {
+                // der Ersatz-Host: derselbe Schritt wie HostBeingTick fuer die Katze, gemeldet fuenfmal je Sekunde
+                if (_emuWp < CatRoute.Length)
+                {
+                    Vector2 wp = CatRoute[_emuWp];
+                    _emuPos = WinterSummonPath.Step(_emuPos, wp, CatSpeed * WalkSpeed() * Time.deltaTime);
+                    if (Vector2.Distance(_emuPos, wp) < 0.3f) _emuWp++;
+                }
+                if (now >= _emuNext) { _emuNext = now + 0.2f; OnMove(_emuPos); }
+            }
             if (_trace && BeingActive && now >= _nextTrace)
             {
                 _nextTrace = now + 4f;
@@ -351,7 +408,9 @@ internal static partial class WinterSummon
     // weit weg, B zuendet die fuenfte und ruft den Wendigo (4), B allein wird gewittert, Host stellt sich dazu (2); Krampus,
     // haessliche Perchta und Yule Cat ohne Opfer (beide geschont, volle Dauer, 2); die schoene Perchta, B vereist an einer
     // falschen Kerze, dann das Meeting des Plans (6). Runde 2: schoene Perchta, Mordversuch des Impostors (5); der Krampus holt
-    // B (3) und bleibt bis zum Ende stehen (2). Hostwechsel (7) geht in diesem Aufbau nicht: der Laeufer haengt am Host.
+    // B (3) und bleibt bis zum Ende stehen (2). Hostwechsel (7) geht in diesem Aufbau nicht: ein lokales Spiel hat den Host
+    // als Server, geht er, ist die Runde fuer alle zu Ende. Die Uebernahme eines Wesens stellt der Freeplay-Selbsttest nach
+    // (Schritte 9c und 9d); der echte Wechsel laesst sich nur in einer Online-Runde sehen.
 
     private static Duo _duo;
     private const byte DuoSub = 250;      // Testnachricht in Cold Cases Modul 246, nur mit UC_COLDCASE_DIAG=summon registriert
@@ -944,7 +1003,9 @@ internal static partial class WinterSummon
                 Shot("wendigo");
             });
             _seq.Wait(() => _marked == _bId || !BeingActive, "the Wendigo scenting B", 12f);
-            _seq.Add(0f, () =>
+            // erst 0,8 s nach dem Wittern dazustellen (Frist 4 s): im selben Bild kamen Heulen und Loslassen bei B in einem
+            // Paket an, und B's Beobachter (Vergleich je Bild) sah keinen der beiden Wechsel (Lauf 12.12.)
+            _seq.Add(0.8f, () =>
             {
                 bool marked = _marked == _bId;
                 Say($"Wendigo marked {_marked}, host joins B: {marked}");
@@ -1082,7 +1143,7 @@ internal static partial class WinterSummon
                 for (int i = 0; i < _mine.Count; i++)
                     if (!_compared.Contains(i)) Check("2", $"{Title(_mine[i].B, _mine[i].V)} (#{i}) measured at B", false, "B reported no duration");
                 _spare.Clear();
-                Say($"summary: {_ok} OK, {_fail} FAIL; check 7 (host change) not run: the runner stops when the host leaves");
+                Say($"summary: {_ok} OK, {_fail} FAIL; check 7 (host change) not run: a local game ends when its host leaves");
                 Shot("summary");
                 ReleaseEnd = true;
             });

@@ -38,7 +38,7 @@ public class ColdCasePlugin : BasePlugin
 {
     public const string PluginGuid = "com.daunknown.unknownscoldcase";
     public const string PluginName = "Unknown's Cold Case";
-    public const string PluginVersion = "0.1.0.2";
+    public const string PluginVersion = "0.1.0.3";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
     internal const string AtlasGuid = "com.daunknown0.atlas";
     internal static readonly Color Ice = new Color(0.55f, 0.85f, 1f);
@@ -91,8 +91,8 @@ public class ColdCasePlugin : BasePlugin
             return;
         }
 
-        // Artwork: embedded while the mod is private, later from an asset repository (ColdCaseAssets). Before
-        // PatchAll: the costume setup there asks whether the packages are ready.
+        // Artwork comes from the asset repository (ColdCaseAssets), not from the DLL. Before PatchAll: the costume
+        // setup there asks whether the packages are ready.
         var source = Config.Bind("Assets", "DownloadSource", "",
             "Leave empty. Test override for the asset download (only the asset repository or http://127.0.0.1:<port>/).");
         var assetHost = AddComponent<ColdCaseAssetHost>();
