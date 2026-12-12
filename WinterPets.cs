@@ -3,7 +3,9 @@
 
 /*
  * WinterPets - the winter pets (Mini Reindeer, Scarf Penguin, Gingerbread Man, Mini Krampus; User 06.11.: "alle neuen Haustiere
- * bis auf Fledermaus und Bit in die Weihnachts-Mod"). Drawn by MiniMax H3-Image (01.12., Assets/Branding/winter_pets_h3/make_h3_pets.py; the Blender sheets from Assets/Branding/winter_pets are in git history), embedded here.
+ * bis auf Fledermaus und Bit in die Weihnachts-Mod"). Drawn by MiniMax H3-Image (01.12.), moving since 12.12. (Assets/Branding/pet_anim
+ * bends the one standing picture into walk, idle and pet frames). The sheets are not in the DLL: they come from the asset
+ * repository (package "pets_winter", ColdCaseAssets), so the pets are handed over once that package is there.
  *
  * Forgotten Fixes (UsefulTORStuff) owns the pet tab (UTSPets). It reads pets of other mods from the AppDomain key
  * "UTSPets.External": object[] of object[] { key, name, sheet PNG, layout JSON (cell, cols, idle, walk, fps, height, drop),
@@ -24,16 +26,23 @@ internal static class WinterPets
         ("reindeer", "Mini Reindeer"), ("penguin", "Scarf Penguin"), ("gingerbread", "Gingerbread Man"), ("krampus", "Mini Krampus"),
     };
 
+    /// <summary>Hands the pets over as soon as their package is there (at once on a normal start, else after the download;
+    /// the pet tab looks for new pets every few seconds).</summary>
     internal static void Publish()
+    {
+        if (!ColdCaseAssets.Ready("pets_")) ColdCasePlugin.Logger.LogInfo("[ColdCase] winter pets wait for their asset package");
+        ColdCaseAssets.WhenReady("pets_", HandOver);
+    }
+
+    private static void HandOver()
     {
         try
         {
-            var asm = typeof(WinterPets).Assembly;
             var list = new List<object>();
             foreach (var (key, name) in Pets)
             {
-                byte[] sheet = Read(asm, $"UnknownsColdCase.Resources.pets.pet_{key}.png");
-                byte[] meta = Read(asm, $"UnknownsColdCase.Resources.pets.pet_{key}.json");
+                byte[] sheet = ColdCaseAssets.Read($"UnknownsColdCase.Resources.pets.pet_{key}.png");
+                byte[] meta = ColdCaseAssets.Read($"UnknownsColdCase.Resources.pets.pet_{key}.json");
                 if (sheet == null || meta == null) { ColdCasePlugin.Logger.LogWarning($"[ColdCase] pet {key}: resources missing"); continue; }
                 list.Add(new object[] { key, name, sheet, System.Text.Encoding.UTF8.GetString(meta), "pet_Crewmate", null });
             }
@@ -41,14 +50,5 @@ internal static class WinterPets
             ColdCasePlugin.Logger.LogInfo($"[ColdCase] {list.Count} winter pet(s) handed to the pet tab");
         }
         catch (Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase] winter pets: {e.Message}"); }
-    }
-
-    private static byte[] Read(System.Reflection.Assembly asm, string name)
-    {
-        using var s = asm.GetManifestResourceStream(name);
-        if (s == null) return null;
-        using var ms = new MemoryStream();
-        s.CopyTo(ms);
-        return ms.ToArray();
     }
 }

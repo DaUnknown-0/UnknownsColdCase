@@ -10,18 +10,30 @@
 #   bash duo_summon.sh tiering    zweiter Lauf mit Tiering wie bei einem normalen Spielerstart (runs/wd_summon_tiering)
 # Nur unter der gemeinsamen Sperre starten:
 #   bash _rework/winter/tools/sperre.sh WD spiel bash UnknownsColdCase/tools/summon/duo_summon.sh [tiering]
+# Die Spiele starten auf dem unsichtbaren Desktop (run.ps1, hidden_start.py), auf dem Bildschirm des Users erscheint nichts.
 # Vorher Atlas und Cold Case mit pruefe.sh bauen (Release). Die Spielkopien A/B bekommen die aktuellen DLLs (setup.sh),
 # Cold Case danach aus bin/Release. maps.txt von A wird gesichert und zurueckgelegt. Ergebnis:
 #   %LOCALAPPDATA%\DuoTest\runs\<tag>\ (Logs log_A.log, log_B.log) und ...\runs\<tag>\shots_<A|B>\ (Fotos)
 R="$(cd "$(dirname "$0")/../../.." && pwd)"
 W="$(cygpath -u "$LOCALAPPDATA")/DuoTest"
 TAG=wd_summon
+# Pakete in den Cache einer Kopie legen: kopiert, was fehlt oder eine andere Groesse hat. Nicht "cp -u": laedt eine aeltere
+# DLL in einem anderen Lauf ihr altes Paket nach, ist die Datei der Kopie juenger als die neue und bliebe liegen (12.12.).
+packs() {
+  mkdir -p "$2"
+  for f in "$1"/*.hwp; do
+    d="$2/$(basename "$f")"
+    if [ ! -f "$d" ] || [ "$(stat -c %s "$f")" != "$(stat -c %s "$d")" ]; then cp "$f" "$d" || return 1; fi
+  done
+}
 TIER=""
 if [ "$1" = "tiering" ]; then TAG=wd_summon_tiering; TIER="-Tiering"; fi
 tasklist 2>/dev/null | grep -qi "steam.exe" || echo "WARNUNG: Steam laeuft nicht, die EOS-Anmeldung endet dann nicht"
 LETTERS="A B" bash "$R/DuoTest/duo/setup.sh" > /dev/null || { echo "setup.sh failed"; exit 1; }
 for X in A B; do
   cp "$R/UnknownsColdCase/bin/Release/net6.0/UnknownsColdCase.dll" "$W/$X/BepInEx/plugins/" || exit 1
+  # die Bilder stecken seit 12.12. nicht mehr in der DLL: die lokal gebauten Pakete in den Cache der Kopie legen
+  packs "$R/UnknownsColdCase-Assets/files" "$W/$X/BepInEx/coldcase-assets" || exit 1
   rm -rf "$W/$X/AtlasShots"
 done
 [ -f "$W/A/maps.txt" ] && cp "$W/A/maps.txt" "$W/A/maps.txt.wd_backup"

@@ -48,12 +48,19 @@ internal static partial class WinterSummon
     private const string LogPrefix = "[ColdCase/Summon]";
 
     // ------------------------------------------------------------------ Plaetze (Weltmeter, Kartendaten WinterManorData)
-    // Kreis auf dem runden Teppich des Seance Parlour; oben bleibt das Baerenfell vor dem Kamin frei, die Konsolen am
-    // Seance-Tisch (Hand-Scanner, -3,2/-4,7 | 10,8) liegen 1,8 m neben der linken Kerze, "Set the Seance Table" (0 | 6,75)
-    // 2,8 m unter den unteren Kerzen. Das Lesepult steht in der Long Library zwischen Kandelaber, Globus und Lesetisch, 2,2 m
-    // von der Upload-Konsole am Lesetisch: wer davor steht, bekommt den Use-Knopf des Pults, nicht den der Konsole.
-    internal static readonly Vector2 Center = new(0f, 10.0f);
-    internal const float RingRx = 1.55f, RingRy = 0.83f;          // Kerzen auf den Sternspitzen von summon_circle.png
+    // Kreis auf dem runden Teppich des Seance Parlour. Der Teppich liegt laut Kartendaten (villa_floor_map.py, rug 17,0 | 4,3
+    // mit 2,3 x 1,6) in der Welt bei 0 | 9,7 und misst 4,6 x 3,2 m; der Kreis sitzt mittig darauf und fuellt 89 % davon, im
+    // Seitenverhaeltnis des Teppichs (vorher 0,3 m zu hoch und mit 3,9 x 2,18 m flachgedrueckt). Oben bleibt das Baerenfell
+    // vor dem Kamin frei, die Konsolen am Seance-Tisch (Hand-Scanner, -3,2/-4,7 | 10,8) liegen 1,8 m neben der linken Kerze,
+    // "Set the Seance Table" (0 | 6,75) 2,4 m unter den unteren Kerzen. Das Lesepult steht in der Long Library zwischen
+    // Kandelaber, Globus und Lesetisch, 2,2 m von der Upload-Konsole am Lesetisch: wer davor steht, bekommt den Use-Knopf des
+    // Pults, nicht den der Konsole.
+    internal static readonly Vector2 Center = new(0f, 9.7f);
+    internal const float CircleW = 4.1f, CircleH = 2.84f;         // Kreisbild in der Welt (summon_circle.png, 900 x 503, gestreckt)
+    internal const float RingRx = 1.56f, RingRy = 1.08f;          // Ellipse durch die Sternspitzen (Funken, Ersatzbild)
+    // Sternspitzen von summon_circle.png als Anteil der halben Bildbreite und -hoehe: 0 oben, dann im Uhrzeigersinn
+    private static readonly Vector2[] StarTip =
+        { new(0.011f, 0.833f), new(0.716f, 0.404f), new(0.529f, -0.531f), new(-0.507f, -0.531f), new(-0.711f, 0.396f) };
     internal static readonly Vector2 BookSpot = new(-13.6f, -2.6f);
     private const float CandleReach = 0.7f, CallReach = 1.9f, BookReach = 0.9f, Slack = 1.5f;
     private const float FreezeSecs = 5f, LockSecs = 6f, SafeStart = 20f;
@@ -62,11 +69,8 @@ internal static partial class WinterSummon
 
     static WinterSummon()
     {
-        for (int k = 0; k < 5; k++)
-        {
-            float a = (90f - 72f * k) * Mathf.Deg2Rad;                 // 0 oben, dann im Uhrzeigersinn
-            CandlePos[k] = Center + new Vector2(RingRx * Mathf.Cos(a), RingRy * Mathf.Sin(a));
-        }
+        for (int k = 0; k < 5; k++)                                    // jede Kerze steht genau auf ihrer Sternspitze
+            CandlePos[k] = Center + new Vector2(StarTip[k].x * CircleW * 0.5f, StarTip[k].y * CircleH * 0.5f);
     }
 
     // ------------------------------------------------------------------ Zustand (jeder Client, Neubau je Karte)
@@ -188,6 +192,7 @@ internal static partial class WinterSummon
 
     internal static bool Host()
     {
+        if (_diag != null && _diag.AsClient) return false;      // Selbsttest: nachgestellter Hostwechsel
         try { return WinterExtras.FreePlay() || (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost); } catch { return false; }
     }
 

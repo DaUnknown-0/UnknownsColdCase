@@ -68,8 +68,7 @@ internal static partial class WinterSummon
         for (int i = 0; i < 5; i++) step[order[i]] = i + 1;
         for (int k = 0; k < 5; k++)
         {
-            float a = (90f - 72f * k) * Mathf.Deg2Rad;
-            var at = new Vector2(Mathf.Cos(a) * 238f, Mathf.Sin(a) * 127f);   // die Sternspitzen wie in der Welt (RingRx/RingRy)
+            var at = new Vector2(StarTip[k].x * 300f, StarTip[k].y * 167.5f);   // die Sternspitzen des Bildes (600 x 335), wie in der Welt
             var candle = new GameObject($"Candle{k}");
             candle.transform.SetParent(ring.transform, false);
             var crt = WinterUI.Rect(candle, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.1f));
@@ -79,7 +78,7 @@ internal static partial class WinterSummon
             cimg.sprite = CandleSprite(false);
             cimg.preserveAspect = true;
             cimg.raycastTarget = false;
-            Vector2 np = at + new Vector2((k == 0 ? 1f : Mathf.Sign(Mathf.Cos(a))) * 48f, 44f);
+            Vector2 np = at + new Vector2((k == 0 ? 1f : Mathf.Sign(at.x)) * 48f, 44f);
             var disc = new GameObject($"Step{k}");                        // Papierscheibe: die Zahl bleibt auf den Runen lesbar
             disc.transform.SetParent(ring.transform, false);
             var drt = WinterUI.Rect(disc, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));

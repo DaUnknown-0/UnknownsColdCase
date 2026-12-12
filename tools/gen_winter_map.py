@@ -10,6 +10,8 @@
 #   --fast                                          Boden mit 24 px/m (Probelauf)
 #   --collision-only                                nur Kollision, Raeume und Flure in map.json neu (Grafik, Konsolen-
 #                                                   plaetze und alles andere bleiben wie im letzten Volllauf)
+#   --minimap-only                                  nur Minimap-Bild und mapLabels in map.json neu (Raumnamen weichen den
+#                                                   Vent-Symbolen aus, die TOR auf die Karte zeichnet)
 #
 # Kopie von Unknown's Halloweens gen_graveyard.py (Stand 05.11.2026), erweitert um Polygon-, Kreis- und Ringflaechen,
 # Wege mit eigener Breite und Felsen (nur Optik). Grafik (seit 06.11. "komplettes Design"): winter_floor.py (Boden, Waende,
@@ -412,6 +414,46 @@ def render_consoles(ctx, slots):
 # ------------------------------------------------------------------ Minimap, Logo, Symbol
 
 MAP_LABELS = []
+# TOR zeichnet mit "Show Vents On Map" an jedem Vent ein Symbol auf die Karte. Gemessen im Spiel (11.12.): rund 1,65 x 1,15 m
+# auf der Glacier-Karte. Fuenf von zwoelf Vents lagen genau auf dem Raumnamen ("Lift [Vent]rol"). Halbe Groesse mit Rand:
+VENT_ICON = (0.95, 0.72)
+
+
+def label_spot(d, f, name, cx, cy, area, s, vents):
+    """Platz fuer den Raumnamen: die Raummitte, wenn dort kein Vent-Symbol liegt, sonst die naechste freie Stelle im Raum
+    (lieber nach oben oder unten als zur Seite). Rechnet wie map_labels.place, auch den Umbruch auf zwei Zeilen."""
+    def rect_at(x, y):
+        rect = map_labels._world_rect(x, y, map_labels._bbox(d, f, name), s)
+        if not map_labels._fits(rect, area) and " " in name:
+            words = name.split(" ")
+            best = None
+            for i in range(1, len(words)):
+                bb = map_labels._bbox(d, f, " ".join(words[:i]) + "\n" + " ".join(words[i:]))
+                if best is None or bb[2] - bb[0] < best[0]:
+                    best = (bb[2] - bb[0], bb)
+            rect = map_labels._world_rect(x, y, best[1], s)
+        return rect
+
+    def free(rect):
+        x, y, hw, hh = rect
+        r = box(x - hw, y - hh, x + hw, y + hh)
+        return not any(r.intersects(v) for v in vents)
+
+    if free(rect_at(cx, cy)):
+        return cx, cy, False
+    best = None
+    for iy in range(-20, 21):
+        for ix in range(-16, 17):
+            x, y = cx + ix * 0.25, cy + iy * 0.2
+            rect = rect_at(x, y)
+            if not free(rect) or not map_labels._fits(rect, area):
+                continue
+            cost = abs(iy) * 0.2 + abs(ix) * 0.25 * 1.5
+            if best is None or cost < best[0]:
+                best = (cost, x, y)
+    if best is None:
+        return cx, cy, False
+    return best[1], best[2], True
 
 
 def minimap(ctx):
@@ -429,9 +471,17 @@ def minimap(ctx):
             d.line([Pt(*q) for q in ring.coords], fill=(22, 30, 44, 255), width=4, joint="curve")
     f = font(16)
     MAP_LABELS.clear()
+    vents = [box(x - VENT_ICON[0], y - VENT_ICON[1], x + VENT_ICON[0], y + VENT_ICON[1]) for x, y in L.VENTS.values()]
+    moved = []
     for key, (name, _s, g) in ctx.rooms.items():
         c = g.representative_point()
-        map_labels.place(d, f, name, c.x, c.y, g.buffer(-0.2), s, Pt, (22, 30, 44, 255), MAP_LABELS)
+        x, y, shifted = label_spot(d, f, name, c.x, c.y, g.buffer(-0.2), s, vents)
+        if shifted:
+            moved.append(f"{name} ({x - c.x:+.2f}, {y - c.y:+.2f})")
+        map_labels.place(d, f, name, x, y, g.buffer(-0.2), s, Pt, (22, 30, 44, 255), MAP_LABELS)
+    covered = [name for (name, _s2, _g2), (x, y, hw, hh) in zip(ctx.rooms.values(), MAP_LABELS)
+               if any(box(x - hw, y - hh, x + hw, y + hh).intersects(v) for v in vents)]
+    print(f"minimap: {len(MAP_LABELS)} label(s), moved off a vent: {', '.join(moved) or 'none'}; still under a vent: {', '.join(covered) or 'none'}")
     img.save(OUT / f"{KEY}_minimap.png", optimize=True)
 
 
@@ -663,6 +713,21 @@ def main(argv):
     if "--collision-only" in argv:
         if collision_only(walk, outdoor, shells, doors, rms, obst):
             print("!! reach problem(s)")
+        return
+    if "--minimap-only" in argv:
+        # nur das Minimap-Bild und die Beschriftungsrechtecke in map.json; alles andere bleibt wie im letzten Volllauf
+        minimap(Ctx(walk, outdoor, shells, doors, rms, {}))
+        # Der Block wird im Text ersetzt, nicht die ganze Datei neu geschrieben: von Hand gesetzte Zeilen (taskFx) bleiben so.
+        import re
+        labels = [{"x": round(x, 3), "y": round(y, 3), "halfW": round(hw, 3), "halfH": round(hh, 3)} for x, y, hw, hh in MAP_LABELS]
+        block = '"mapLabels": ' + json.dumps(labels, indent=1).replace("\n", "\n ")
+        text = (OUT / "map.json").read_text(encoding="utf-8")
+        text, n = re.subn(r'"mapLabels": \[.*?\n \]', lambda _m: block, text, count=1, flags=re.S)
+        if n != 1:
+            raise SystemExit("mapLabels block not found in map.json")
+        json.loads(text)
+        (OUT / "map.json").write_text(text, encoding="utf-8")
+        print("map.json (nur mapLabels) und Minimap neu")
         return
     consoles = place_consoles(walk, rms, doors, obst)
     bad = check_reach(walk, rms, doors, obst, consoles)

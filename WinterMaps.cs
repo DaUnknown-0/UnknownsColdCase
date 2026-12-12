@@ -4,9 +4,11 @@
 // WinterMaps - die eigenen Winterkarten fuer Unknown's Atlas (2026-11-06): Glacier Lodge und Krampus Market (Graybox) und
 // Polaris Express als Heiligabend-Nachtfahrt (Daten der Atlas-Zugkarte, eigene Bilder, Welt PolarWinterWorld).
 //
-// Atlas-Dateiformat wie Ravenhollow in Unknown's Halloween: tools/gen_winter_map.py schreibt map.json und das Kartenpaket nach
-// Resources/maps/<key>, die csproj bettet sie als "UnknownsColdCase.Resources.maps.<key>.<datei>" ein, Atlas liest die Datei
-// (AtlasMapFile.Read). Ohne Atlas oder mit einem Atlas ohne Kartenformat melden sich die Karten nicht an.
+// Atlas-Dateiformat (AtlasMapFile): tools/gen_winter_map.py schreibt map.json und das Kartenpaket nach Resources/maps/<key>.
+// In der DLL stecken nur map.json, Kartenknopf und -symbol ("UnknownsColdCase.Resources.maps.<key>.<datei>"); Boden, Objekte,
+// Konsolen und Minispielbilder kommen seit 12.12.2026 aus dem Asset-Repo (Pakete "<key>_map", "glacier_tasks", ColdCaseAssets).
+// Eine Karte meldet sich deshalb erst an, wenn ihre Pakete da sind: sofort bei einem normalen Start, sonst nach dem Download.
+// Ohne Atlas oder mit einem Atlas ohne Kartenformat melden sich die Karten nicht an.
 // Welt-Mechaniken: Krampus Market (Lichtsabotage im Glockentakt), Glacier Lodge (glatte Eisbahn, GlacierIce.cs).
 
 using System.IO;
@@ -35,12 +37,21 @@ internal static class WinterMaps
         catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Maps] Christmas Eve world not registered: {e.Message}"); }
         foreach (var (key, label) in Maps)
         {
-            try { RegisterOne(key, label); }
-            catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] {label}: registration failed: {e}"); }
+            string k = key, l = label;
+            if (!ColdCaseAssets.Ready(k + "_")) ColdCasePlugin.Logger.LogInfo($"[ColdCase/Maps] {l} waits for its asset packages");
+            ColdCaseAssets.WhenReady(k + "_", () =>
+            {
+                try { RegisterOne(k, l); }
+                catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] {l}: registration failed: {e}"); }
+            });
         }
         // Hollowmere im Winter: C#-Kartendaten statt map.json (Kopie der grossen Hollowmere-Variante)
-        try { WinterManor.Register(); }
-        catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] Hollowmere Winter: registration failed: {e}"); }
+        if (!ColdCaseAssets.Ready("wmanor_")) ColdCasePlugin.Logger.LogInfo("[ColdCase/Maps] Hollowmere Winter waits for its asset packages");
+        ColdCaseAssets.WhenReady("wmanor_", () =>
+        {
+            try { WinterManor.Register(); }
+            catch (System.Exception e) { ColdCasePlugin.Logger.LogError($"[ColdCase/Maps] Hollowmere Winter: registration failed: {e}"); }
+        });
     }
 
     // Separate method: AtlasMapFile is only resolved once the check above has passed.
