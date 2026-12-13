@@ -135,7 +135,9 @@ namespace UnknownsColdCase {
                     Vector2 p = c.transform.position;
                     if (Mathf.Abs(p.x) > 200f || Mathf.Abs(p.y) > 200f) continue;      // parked far outside (unused consoles)
                     if (has && Vector2.Distance(p, spot) < MinHop) continue;
-                    cands.Add(OntoFloor(p));
+                    var q = OntoFloor(p);
+                    if (!Enclosed(q)) continue;                                         // stepped off the map (outer wall)
+                    cands.Add(q);
                 }
             } catch { }
             if (cands.Count == 0) {
@@ -157,6 +159,16 @@ namespace UnknownsColdCase {
                 }
             }
             return p;
+        }
+
+        // A console on an outer wall can be stepped "onto floor" that lies outside the map (a ring over the hull): from
+        // there at least one way leads into the void without ever meeting a wall. Same test as the black ice.
+        private static bool Enclosed(Vector2 p) {
+            int mask = Constants.ShipAndObjectsMask;
+            try {
+                return Crosses(p, p + new Vector2(80f, 0f), mask) && Crosses(p, p + new Vector2(-80f, 0f), mask)
+                    && Crosses(p, p + new Vector2(0f, 80f), mask) && Crosses(p, p + new Vector2(0f, -80f), mask);
+            } catch { return true; }
         }
 
         // a thin line test: walls are edge colliders, a circle cast from a console on the wall would always touch it
