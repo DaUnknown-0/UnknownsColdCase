@@ -40,7 +40,8 @@ namespace UnknownsColdCase {
         internal static int Built { get; private set; }
 
         internal static void Tick(float dt) {
-            if (!WinterExtras.On(WinterExtras.SnowmanBodies, true) || !WinterExtras.InRound()) {
+            if (!WinterExtras.On(WinterExtras.SnowmanBodies, true) || !WinterExtras.InRound()
+                || !ColdCaseHandshake.HostHasColdCase()) {
                 if (bodies.Count > 0) Clear();
                 return;
             }

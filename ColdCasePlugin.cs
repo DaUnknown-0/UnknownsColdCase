@@ -38,7 +38,7 @@ public class ColdCasePlugin : BasePlugin
 {
     public const string PluginGuid = "com.daunknown.unknownscoldcase";
     public const string PluginName = "Unknown's Cold Case";
-    public const string PluginVersion = "0.1.0.5";
+    public const string PluginVersion = "0.1.0.6";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
     internal const string AtlasGuid = "com.daunknown0.atlas";
     internal static readonly Color Ice = new Color(0.55f, 0.85f, 1f);
@@ -104,6 +104,8 @@ public class ColdCasePlugin : BasePlugin
         WinterPets.Publish();
 
         // PatchAll runs the HarmonyPrepare hook that sets the costumes up (WinterCostumes.KillHook.Prepare).
+        // Every option created from here to the end of Load is this mod's (HostOptionGate).
+        var optionsBefore = HostOptionGate.Snapshot();
         new Harmony(PluginGuid).PatchAll();
         // host options of the small winter features, after the costume options so they follow them in the list
         WinterExtras.CreateOptions();
@@ -114,6 +116,7 @@ public class ColdCasePlugin : BasePlugin
             try { RegisterMaps(); }
             catch (System.Exception ex) { Logger.LogError($"[ColdCase] winter map registration failed: {ex}"); }
         }
+        HostOptionGate.AddNewSince(optionsBefore);
         Logger.LogInfo($"[ColdCase] {PluginName} {PluginVersion} loaded{(HasAtlas ? "" : " (Unknown's Atlas missing: no winter maps)")}.");
     }
 

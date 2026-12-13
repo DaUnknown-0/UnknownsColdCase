@@ -65,7 +65,8 @@ namespace UnknownsColdCase {
         internal static int Hits { get; private set; }
 
         private static bool Active() =>
-            WinterExtras.On(WinterExtras.LobbySnowballs, true) && (DiagForce ? PlayerControl.LocalPlayer != null : WinterExtras.InLobby());
+            WinterExtras.On(WinterExtras.LobbySnowballs, true)
+            && (DiagForce ? PlayerControl.LocalPlayer != null : WinterExtras.InLobby() && ColdCaseHandshake.HostHasColdCase());
 
         internal static void Boot() => ColdCaseHandshake.Subs[SubThrow] = OnThrow;
 
