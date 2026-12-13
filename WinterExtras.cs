@@ -35,13 +35,18 @@ namespace UnknownsColdCase {
                 Footprints = CustomOption.Create(2232, g, "Footprints In The Snow", false);
                 FootprintTime = CustomOption.Create(2233, g, "Seconds A Footprint Stays", 5f, 2f, 12f, 1f, Footprints);
                 LobbySnowballs = CustomOption.Create(2234, g, "Lobby Snowball Fight", true);
+                WinterTree.CreateOptions();            // option 2245
                 NicholasBoots = CustomOption.Create(2235, g, "St. Nicholas Boots (First Round)", false);
                 KrampusEvent = CustomOption.Create(2236, g, "Krampus Event", false);
                 KrampusEarliest = CustomOption.Create(2237, g, "Earliest Seconds Into A Round", 40f, 20f, 120f, 10f, KrampusEvent);
                 KrampusHunt = CustomOption.Create(2238, g, "Seconds The Krampus Hunts", 40f, 20f, 90f, 5f, KrampusEvent);
+                WinterMistletoe.CreateOptions();       // options 2240-2241, subs 33-34
+                WinterSnowVents.CreateOptions();       // options 2242-2244, subs 35-36
                 WinterSnowballs.Boot();
                 WinterKrampus.Boot();
                 WinterSummonSetup.CreateOptions();
+                WinterBlackIce.CreateOptions();        // options 2253-2254, sub 39
+                WinterBlizzard.CreateOptions();        // options 2250-2252, subs 37-38
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(Footprints, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(NicholasBoots, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(KrampusEvent, false));
@@ -84,6 +89,11 @@ namespace UnknownsColdCase {
                 try { WinterFootprints.Tick(dt); } catch (Exception e) { LogOnce("footprints", e); }
                 try { WinterBoots.Tick(dt); } catch (Exception e) { LogOnce("boots", e); }
                 try { WinterKrampus.Tick(dt); } catch (Exception e) { LogOnce("krampus", e); }
+                try { WinterMistletoe.Tick(dt); } catch (Exception e) { LogOnce("mistletoe", e); }
+                try { WinterTree.Tick(dt); } catch (Exception e) { LogOnce("tree", e); }
+                try { WinterSnowVents.Tick(dt); } catch (Exception e) { LogOnce("snow vents", e); }
+                try { WinterBlackIce.Tick(dt); } catch (Exception e) { LogOnce("WinterBlackIce", e); }
+                try { WinterBlizzard.Tick(dt); } catch (Exception e) { LogOnce("blizzard", e); }
                 try { WinterExtrasDiag.Tick(); } catch (Exception e) { LogOnce("diag", e); }
             }
         }
@@ -183,6 +193,11 @@ namespace UnknownsColdCase {
                     Blend(k, fill, Mathf.Clamp01(0.5f - (d + lineW) / px));
                 }
             }
+        }
+
+        /// <summary>Cuts the picture: alpha times k (one value per pixel, rows from the bottom).</summary>
+        public void Mask(float[] k) {
+            for (int i = 0; i < _a.Length && i < k.Length; i++) _a[i] *= k[i];
         }
 
         public Sprite ToSprite(string name) {

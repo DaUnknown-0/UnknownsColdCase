@@ -1435,8 +1435,10 @@ namespace UnknownsColdCase {
                 if (popover == null) { ColdCasePlugin.Logger?.LogError("[ColdCase] diag: no FreeplayPopover"); yield break; }
                 for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
                 popover.Show();
-                popover.PlayMap(MapNames.Skeld);
-                ColdCasePlugin.Logger?.LogInfo("[ColdCase] diag: freeplay started");
+                // UC_COLDCASE_MAP=polus|airship|fungle|mira: the self test on another map than Skeld
+                if (!Enum.TryParse(Environment.GetEnvironmentVariable("UC_COLDCASE_MAP") ?? "", true, out MapNames map)) map = MapNames.Skeld;
+                popover.PlayMap(map);
+                ColdCasePlugin.Logger?.LogInfo($"[ColdCase] diag: freeplay started ({map})");
             } catch (Exception e) { ColdCasePlugin.Logger?.LogError($"[ColdCase] diag: freeplay failed: {e}"); }
         }
 
