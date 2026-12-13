@@ -161,7 +161,7 @@ namespace UnknownsColdCase {
             try { return o == null ? fallback : o.getBool(); } catch { return fallback; }
         }
 
-        private static bool Enabled => On(Anims, true);
+        private static bool Enabled => On(Anims, true) && ColdCaseHandshake.HostHasColdCase();
         private static bool CostumeEnabled(Costume c) => Enabled && (!perCostume.TryGetValue(c.Key, out var o) || On(o, true));
 
         private static readonly Dictionary<string, Costume> ByHatName = new();
