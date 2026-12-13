@@ -794,6 +794,10 @@ namespace UnknownsColdCase {
             } catch (Exception e) { ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} hint failed: {e.Message}"); }
         }
 
+        /// <summary>Hint only, for callers that show a hint while the cookies are off (CookieFx.Tick does not run
+        /// then, and without it the hint is never placed on screen nor hidden again).</summary>
+        internal static void TickHintOnly() { try { TickHint(); } catch { } }
+
         private static void TickHint() {
             if (hintText == null || !hintText.gameObject.activeSelf) return;
             float t = Time.time - hintAt;
