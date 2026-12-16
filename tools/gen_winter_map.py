@@ -8,8 +8,8 @@
 #   python tools/gen_winter_map.py glacier          Glacier Lodge (glacier_layout.py)
 #   python tools/gen_winter_map.py krampusmarket    Krampus Market (krampusmarket_layout.py)
 #   --fast                                          Boden mit 24 px/m (Probelauf)
-#   --collision-only                                nur Kollision, Raeume und Flure in map.json neu (Grafik, Konsolen-
-#                                                   plaetze und alles andere bleiben wie im letzten Volllauf)
+#   --collision-only                                nur Kollision, Raeume, Flure und Vent-Plaetze in map.json neu (Grafik,
+#                                                   Konsolenplaetze und alles andere bleiben wie im letzten Volllauf)
 #   --minimap-only                                  nur Minimap-Bild und mapLabels in map.json neu (Raumnamen weichen den
 #                                                   Vent-Symbolen aus, die TOR auf die Karte zeichnet)
 #
@@ -662,6 +662,7 @@ def collision_only(walk, outdoor, shells, doors, rms, obst):
     ctx = Ctx(walk, outdoor, shells, doors, rms, consoles)
     before = {k: len(data[k]) for k in ("walls", "opaque", "glass", "hallways", "rooms")}
     data.update(collision_fields(ctx))
+    data["vents"] = {str(k): v2(p) for k, p in L.VENTS.items()}   # Vents sind Laufzeit-Sprites, kein Teil des Bodens
     (OUT / "map.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     print("map.json (nur Kollision): " + ", ".join(f"{k} {before[k]}->{len(data[k])}" for k in before))
     return bad

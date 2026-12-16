@@ -45,8 +45,13 @@ WARM = (255, 150, 60)
 FAIRY = [(255, 200, 120), (255, 70, 60), (90, 255, 120), (110, 160, 255), (255, 210, 90)]
 
 # ----------------------------------------------------------------------------------------------- Requisiten (Weihnachten)
-KINDS = {"xmas_baum": (0, 2.3, 0.9), "xmas_baum_klein": (1, 1.4, 0.55), "xmas_geschenke": (2, 0.6, 0.0), "xmas_adventskranz": (4, 0.5, 0.0),
+KINDS = {"xmas_baum": (0, 2.3, 0.9), "xmas_baum_klein": (1, 1.4, 0.55), "xmas_geschenke": (2, 0.6, 0.66), "xmas_adventskranz": (4, 0.5, 0.0),
          "xmas_lebkuchenhaus": (5, 0.6, 0.0)}
+# Sperren, die nicht mittig unter dem Bild liegen: Art -> (x0, y0, x1, y1) in Weltmetern. Kollisionspruefung 16.12. (P-2): der
+# grosse Baum ist samt Geschenken 1,5 m breit.
+GLASS_RECT = {"xmas_baum": (-20.95, -6.50, -19.50, -6.10)}
+# Plaetze ohne Sperre (Art, x, y): der Stapel im Postwagen verengte selbst mit 0,40 m Breite die Tueren dort auf 0,85 m.
+GLASS_SKIP = {("xmas_geschenke", 12.2, 3.2)}
 PLACES = [
     ("xmas_baum_klein", -24.8, 4.85),     # Schaffnerbuero, Nordwand
     ("xmas_geschenke", -18.0, 1.45),      # Gepaeckwagen
@@ -407,11 +412,15 @@ def main():
                               "worldX": round(cx - im.width / 2 / PPM_PROP, 3), "worldY": round(base - pad / PPM_PROP, 3), "baseY": round(base, 3),
                               "footX0": round(cx - w_m / 2, 3), "footX1": round(cx + w_m / 2, 3)})
         gw = KINDS[kind][2]
-        if gw > 0:
-            data["glass"].append([[cx - gw / 2, base - 0.05], [cx + gw / 2, base - 0.05], [cx + gw / 2, base + 0.3], [cx - gw / 2, base + 0.3]])
+        if gw > 0 and (kind, cx, base) not in GLASS_SKIP:
+            x0, y0, x1, y1 = GLASS_RECT.get(kind, (cx - gw / 2, base - 0.05, cx + gw / 2, base + 0.3))
+            data["glass"].append([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
     # Kollisionspruefung 15.11. (P-1): das kleine Pult im Speisewagen steht knapp 0,45 m vor der Wand; Atlas nimmt Kabelkaesten
     # (FixWiring) von der Wand-Auffuellung aus, also hier eine feste Grundflaeche ueber dem Sockel.
     data.setdefault("consoleFootprints", {})["Cafeteria/FixWiringConsole/4"] = [-0.16, 0.02, 0.16, 0.5]
+    # Kollisionspruefung 16.12. (P-3): der Ascheeimer steht frei im Speisewagen, Flaeche -8,92..-8,48 / 4,12..4,45
+    gx, gy = data["consoles"]["Cafeteria/GarbageConsole/2"]
+    data["consoleFootprints"]["Cafeteria/GarbageConsole/2"] = [round(-8.92 - gx, 3), round(4.12 - gy, 3), round(-8.48 - gx, 3), round(4.45 - gy, 3)]
     keep_foreign.restore(foreign, data)
     (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     brand("button_train.png", f"button_{KEY}.png", "CHRISTMAS EVE")

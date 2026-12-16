@@ -34,6 +34,7 @@ namespace UnknownsColdCase {
         private static bool complete;
         private static float completeAt, nextSpark;
         private static Sprite treeSprite, baubleSprite, shineSprite, starSprite, glowSprite, sparkSprite;
+        private static bool treeDrawn, baubleDrawn, starDrawn;
         private static readonly System.Random rnd = new();
 
         // self test
@@ -203,7 +204,14 @@ namespace UnknownsColdCase {
         // ---------------------------------------------------------------- pictures
         private static readonly Color Line = new Color(0.07f, 0.16f, 0.10f);
 
-        private static Sprite TreeSprite() {
+        // Drawn pictures (extras_art, 410 x 560, 79 x 96 and 135 x 128 px): the tree stands with its trunk foot on the
+        // origin and its tip a little below the star (TreeH), the bauble has the middle of its ball on the origin (the cap
+        // sits above), the star its middle. Bauble and star stay white and yellow, the code tints them.
+        private static Sprite TreeSprite() => WinterArt.Or(ref treeSprite, ref treeDrawn, "lobby_tree.png", 1.63f, 0.5f, 0.005f, TreePainted);
+        private static Sprite BaubleSprite() => WinterArt.Or(ref baubleSprite, ref baubleDrawn, "tree_bauble.png", 0.2f, 0.5f, 0.42f, BaublePainted);
+        private static Sprite StarSprite() => WinterArt.Or(ref starSprite, ref starDrawn, "tree_star.png", 0.44f, 0.5f, 0.44f, StarPainted);
+
+        private static Sprite TreePainted() {
             if (treeSprite != null) return treeSprite;
             var c = new WinterCanvas(1.8f, 2.3f, 160f, 0.9f, 0.12f);
             var trunk = new Color(0.45f, 0.28f, 0.15f);
@@ -224,7 +232,7 @@ namespace UnknownsColdCase {
             return treeSprite = c.ToSprite("cc_lobby_tree");
         }
 
-        private static Sprite BaubleSprite() {
+        private static Sprite BaublePainted() {
             if (baubleSprite != null) return baubleSprite;
             var c = new WinterCanvas(0.24f, 0.26f, 300f, 0.12f, 0.11f);
             c.Shape((x, y) => WinterCanvas.Box(x, y, 0f, 0.105f, 0.03f, 0.022f, 0.008f), new Color(0.8f, 0.8f, 0.8f), new Color(0.15f, 0.15f, 0.15f), 0.008f);
@@ -239,7 +247,7 @@ namespace UnknownsColdCase {
             return shineSprite = c.ToSprite("cc_tree_shine");
         }
 
-        private static Sprite StarSprite() {
+        private static Sprite StarPainted() {
             if (starSprite != null) return starSprite;
             var c = new WinterCanvas(0.46f, 0.46f, 260f, 0.23f, 0.2f);
             Func<float, float, float> star = (x, y) => {

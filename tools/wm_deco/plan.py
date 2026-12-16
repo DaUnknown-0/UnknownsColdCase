@@ -9,7 +9,10 @@
 #         wall  = haengt an der Wand (kein Schatten, Standlinie = Wandflaeche, liegt hinter allem im Raum)
 #         top   = steht oder haengt auf einem Moebel (Standlinie knapp vor der des Moebels)
 #         flat  = liegt flach am Boden (Matte, Spuren, Schneeengel): Standlinie an der Hinterkante, man laeuft darueber
-#   Sperrbreite: 0 = keine Glas-Sperre; sonst eine Sperre dieser Breite und SPERRTIEFE am Fuss
+#   Sperrbreite: 0 = keine Glas-Sperre; sonst eine Sperre dieser Breite und SPERRTIEFE am Fuss (je Motiv abweichend:
+#   SPERRTIEFE_MOTIV). Kollisionspruefung 16.12.: Geschenke, Kisten, Leuchter, Laternen, Haufen, Schlitten und
+#   Weihnachtssterne sperren. Ohne Sperre bleiben deko_zapfenkorb (Tasche im Boiler Room) und deko_deckenkorb
+#   (Durchgang Box Room / Observatory schon 0,9 m); der Deckenkorb neben dem Schlitten ist deko_deckenkorb_fest.
 #
 # PLACES: (Motiv, Raum, x, y, Extras)
 #   x = Mitte in Weltmetern; y = Standlinie (floor/top), Wandflaeche (wall) oder Vorderkante (flat)
@@ -24,42 +27,48 @@
 
 SHEETS = {"a": (4, 2), "b": (4, 2), "c": (4, 2), "e": (4, 2), "f": (2, 3)}
 SPERRTIEFE = 0.35
+SPERRTIEFE_MOTIV = {"deko_tanne": 0.4}    # Tannen: hinter den Aesten soll man weiter stehen koennen
 
 MOTIFS = {
     # Blatt a: Weihnachten innen
-    "deko_geschenkberg": ("a", 0, 0.80, "floor", 0.0),
-    "deko_weihnachtsstern": ("a", 1, 0.72, "floor", 0.0),
+    "deko_geschenkberg": ("a", 0, 0.80, "floor", 0.70),
+    "deko_weihnachtsstern": ("a", 1, 0.72, "floor", 0.45),
+    # dieselben Bilder ohne Sperre fuer Plaetze, an denen sie einen Laufweg abschneiden oder unter 1,2 m druecken wuerde
+    # (Pruefung von winter_deco.py, 16.12.2026): Booth-Tuer, Hall, Greenhouse, Crypt
+    "deko_weihnachtsstern_frei": ("a", 1, 0.72, "floor", 0.0),
+    "deko_geschenkberg_frei": ("a", 0, 0.80, "floor", 0.0),
     "deko_lebkuchenhaus": ("a", 2, 0.40, "top", 0.0),
-    "deko_punschtopf": ("a", 3, 0.72, "floor", 0.0),
-    "deko_adventskalender": ("a", 4, 0.95, "floor", 0.0),
+    "deko_punschtopf": ("a", 3, 0.72, "floor", 0.54),
+    "deko_adventskalender": ("a", 4, 0.95, "floor", 0.78),
     "deko_krippe": ("a", 5, 1.25, "floor", 1.1),
     "deko_schaukelpferd": ("a", 6, 0.85, "floor", 0.8),
     "deko_eisenbahn": ("a", 7, 0.68, "floor", 0.0),
     # Blatt b: Eingang und Gemuetliches
     "deko_stiefel": ("b", 0, 0.46, "floor", 0.0),
     "deko_fussmatte": ("b", 1, 0.50, "flat", 0.0),
-    "deko_schlitten_holz": ("b", 2, 1.25, "floor", 0.0),
+    "deko_schlitten_holz": ("b", 2, 1.25, "floor", 0.8),
     "deko_skier": ("b", 3, 1.75, "floor", 0.0),
-    "deko_kaminholz": ("b", 4, 0.66, "floor", 0.0),
+    "deko_kaminholz": ("b", 4, 0.66, "floor", 0.62),
     "deko_zapfenkorb": ("b", 5, 0.50, "floor", 0.0),
     "deko_deckenkorb": ("b", 6, 0.58, "floor", 0.0),
-    "deko_pyramide": ("b", 7, 1.05, "floor", 0.0),
+    "deko_deckenkorb_fest": ("b", 6, 0.58, "floor", 0.45),
+    "deko_pyramide": ("b", 7, 1.05, "floor", 0.50),
     # Blatt c: Kleines Festliches
     "deko_laterne": ("c", 0, 0.62, "floor", 0.0),
     "deko_schwibbogen": ("c", 1, 0.48, "top", 0.0),
-    "deko_kerzenstaender": ("c", 2, 1.50, "floor", 0.0),
-    "deko_obstkiste": ("c", 3, 0.56, "floor", 0.0),
+    "deko_kerzenstaender": ("c", 2, 1.50, "floor", 0.50),
+    "deko_obstkiste": ("c", 3, 0.56, "floor", 0.76),
     "deko_plaetzchen": ("c", 4, 0.20, "top", 0.0),
     "deko_struempfe": ("c", 5, 0.62, "top", 0.0),
     "deko_kranz": ("c", 6, 0.52, "wall", 0.0),
     "deko_mistel": ("c", 7, 0.50, "wall", 0.0),
     # Blatt e: draussen
-    "deko_schneehaufen": ("e", 0, 0.75, "floor", 0.0),
+    "deko_schneehaufen": ("e", 0, 0.75, "floor", 1.05),
     "deko_schneeschaufel": ("e", 1, 1.20, "floor", 0.0),
     "deko_schneemann_klein": ("e", 2, 1.40, "floor", 0.5),
     "deko_schneeengel": ("e", 3, 1.00, "flat", 0.0),
-    "deko_schneelaterne": ("e", 4, 0.78, "floor", 0.0),
-    "deko_tanne": ("e", 5, 1.90, "floor", 0.5),
+    "deko_schneelaterne": ("e", 4, 0.78, "floor", 0.64),
+    "deko_tanne": ("e", 5, 1.90, "floor", 0.9),
     "deko_schubkarre": ("e", 6, 0.80, "floor", 0.9),
     "deko_futterkrippe": ("e", 7, 1.30, "floor", 1.1),
     # Blatt f: lange Stuecke
@@ -112,7 +121,7 @@ put("deko_adventskalender", "kitchen", -11.85, 8.9)    # vorher im Study, stand 
 # --- Laundry ---
 put("deko_schlitten_holz", "laundry", -8.1, 9.7)   # Durchgang zur Seance (x -6, y 8,5..10,7) frei
 put("deko_stiefel", "laundry", -7.5, 11.2)
-put("deko_deckenkorb", "laundry", -6.75, 11.0)
+put("deko_deckenkorb_fest", "laundry", -6.75, 11.0)
 # --- Seance Parlour (Kreis frei) ---
 put("deko_geschenkberg", "seance", -4.75, 6.5)
 put("deko_weihnachtsstern", "seance", 5.2, 11.6)
@@ -146,7 +155,7 @@ put("deko_girlande_bogen", "hall", -3.2, 5.2, lift=0.5, w=1.6)
 put("deko_girlande_bogen", "hall", 3.7, 5.2, lift=0.5, w=2.0)
 put("deko_lichter_treppe", "hall", 0.0, 3.59, host="freitreppe")
 put("deko_geschenkberg", "hall", -3.4, 3.95)
-put("deko_weihnachtsstern", "hall", -2.45, 3.3)
+put("deko_weihnachtsstern_frei", "hall", -2.45, 3.3)
 put("deko_pyramide", "hall", 4.6, -1.0)
 put("deko_kranz", "hall", 5.3, 5.2, lift=0.4)
 put("deko_mistel", "hall", 6.0, 2.5, lift=1.4)   # ueber der Tuer zur Galerie
@@ -154,7 +163,7 @@ put("deko_fussmatte", "hall", 0.0, -9.7)
 put("deko_skier", "hall", -1.3, -7.0)
 # --- Director's Booth ---
 put("deko_obstkiste", "booth", -5.45, -7.45)
-put("deko_geschenkberg", "booth", -4.5, -7.3)
+put("deko_geschenkberg_frei", "booth", -4.5, -7.3)
 # --- Makeup ---
 put("deko_laterne", "makeup", 4.6, -7.7)
 put("deko_girlande", "makeup", 4.92, -6.2, lift=0.05, w=1.55, h=0.22, tile=0.06)
@@ -186,7 +195,7 @@ put("deko_schneeschaufel", "terrace", 18.4, 4.8)
 put("deko_spuren", "terrace", 0, 0, trail="terrasse")
 # --- Greenhouse ---
 put("deko_weihnachtsstern", "greenhouse", 24.2, 10.6)
-put("deko_weihnachtsstern", "greenhouse", 28.0, 3.1)
+put("deko_weihnachtsstern_frei", "greenhouse", 28.0, 3.1)
 put("deko_eiszapfen", None, 28.0, 2.2, lift=-0.45, w=9.4, tile=0.0)   # ganze Traufe des Gewaechshauses
 # --- Driveway ---
 put("deko_schneemann_klein", "driveway", 5.1, -13.4)
@@ -213,7 +222,7 @@ put("deko_tanne", "graveyard", 32.3, -1.2)
 put("deko_schneehaufen", "graveyard", 31.8, -12.8)
 # --- Family Crypt ---
 put("deko_laterne", "crypt", 30.2, -15.4)
-put("deko_weihnachtsstern", "crypt", 27.7, -19.0)
+put("deko_weihnachtsstern_frei", "crypt", 27.7, -19.0)
 # --- Hausfront zum Brunnenhof ---
 put("deko_eiszapfen", None, 12.0, -10.2, lift=-0.45, w=9.4, tile=0.0)   # Fassade Gallery und Study
 put("deko_eiszapfen", "driveway", -2.6, -10.2, lift=-0.45, w=2.4, tile=0.0)   # Kamera -4,4 frei   # Haustuer -1,25..1,25 frei

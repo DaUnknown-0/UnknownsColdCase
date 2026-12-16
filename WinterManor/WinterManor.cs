@@ -91,6 +91,14 @@ internal static class WinterManor
         typeof(AtlasMapDef).GetField("ConsoleFootprints")?.SetValue(d, new System.Collections.Generic.Dictionary<string, float[]>
         {
             ["Nav/StabilizeSteeringConsole/0"] = new[] { -0.55f, -0.53f, 0.6f, 0.2f },
+            // Kollisionspruefung 16.12. (W-1): die Box aus dem Bild spannte sich von der Vogelscheuche bis zum Glockenpfosten
+            // ueber leeren Boden. Leer = keine Box, die beiden Pfosten sperren als Glas (winter_manor.py COLLISION_ADD).
+            ["Weapons/WeaponConsole/0"] = new float[0],
+            // W-15: die automatische Box endete 0,31 bis 0,38 m noerdlich des gezeichneten Fusses. SurveillanceConsole bleibt
+            // automatisch: als SystemConsole prueft sie die Linie zum Konsolenpunkt, und der laege dann in der Box.
+            ["UpperEngine/FuelEngineConsole/0"] = new[] { -0.33f, -0.3f, 0.19f, 0.53f },
+            ["Electrical/CalibrateConsole/0"] = new[] { -0.31f, -0.23f, 0.53f, 0.38f },
+            ["Storage/gasCanConsole/0"] = new[] { -0.44f, -0.26f, 0.45f, 0.34f },
         });
         // Eigenes Minispiel fuer "Bake Cookies" (ausstechen, backen) erst ab dem Atlas mit dem Baustein "bake"; ein aelteres
         // Atlas kennt die Art nicht und wuerde das Minispiel sofort schliessen, dort bleibt es beim geliehenen Minispiel.

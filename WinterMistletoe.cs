@@ -41,6 +41,7 @@ namespace UnknownsColdCase {
         private static Transform sprig;
         private static SpriteRenderer ringSr;
         private static Sprite sprigSprite, ringSprite;
+        private static bool sprigDrawn;
         private static float shownAt;
 
         // host
@@ -286,7 +287,10 @@ namespace UnknownsColdCase {
             return ringSprite = c.ToSprite("cc_mistletoe_ring");
         }
 
-        private static Sprite Sprig() {
+        // The drawn sprig (extras_art): bow at the top, the berries about a third up, where the painted one has its origin.
+        private static Sprite Sprig() => WinterArt.Or(ref sprigSprite, ref sprigDrawn, "mistletoe.png", 0.86f, 0.5f, 0.36f, SprigPainted);
+
+        private static Sprite SprigPainted() {
             if (sprigSprite != null) return sprigSprite;
             // origin = the berries; the string goes up out of the picture
             var c = new WinterCanvas(0.9f, 1.0f, 220f, 0.45f, 0.32f);

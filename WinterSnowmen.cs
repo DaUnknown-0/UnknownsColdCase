@@ -35,6 +35,7 @@ namespace UnknownsColdCase {
         private static readonly List<int> gone = new();
         private static float nextScan;
         private static Sprite baseSprite, scarfSprite;
+        private static bool baseDrawn, scarfForDrawn;
 
         internal static int Count => bodies.Count;
         internal static int Built { get; private set; }
@@ -196,7 +197,14 @@ namespace UnknownsColdCase {
 
             static WinterCanvas New() => new WinterCanvas(1.2f, 1.2f, 256f, 0.6f, 0.06f);
 
-            internal static Sprite Base() {
+            // The drawn snowman (extras_art, 370 x 336 px with its ground shadow, tools/extras_art/masse.json): head top in
+            // row 5, feet in row 320, so 297 px are one unit and the body is as tall as the painted one (1.06). The neck
+            // lies in row 124, that is 0.66 above the feet; the painted scarf sits at 0.61 and is lifted by the difference.
+            private const float DrawnNeckLift = 0.05f;
+
+            internal static Sprite Base() => WinterArt.Or(ref baseSprite, ref baseDrawn, "snowman.png", 1.245f, 0.5f, 0.0476f, BasePainted);
+
+            private static Sprite BasePainted() {
                 if (baseSprite != null) return baseSprite;
                 var c = New();
                 // shadow on the ground
@@ -236,15 +244,18 @@ namespace UnknownsColdCase {
 
             /// <summary>The scarf, white so the renderer can tint it with the victim's colour.</summary>
             internal static Sprite Scarf() {
-                if (scarfSprite != null) return scarfSprite;
+                Base();                                             // decides whether the drawn snowman is there
+                if (scarfSprite != null && scarfForDrawn == baseDrawn) return scarfSprite;
+                scarfForDrawn = baseDrawn;
+                float up = baseDrawn ? DrawnNeckLift : 0f;          // the scarf follows the neck of the picture in use
                 var c = New();
                 var dark = new Color(0.62f, 0.62f, 0.66f);
                 // the end that hangs down
-                c.Shape((x, y) => WinterCanvas.Box(x, y, 0.15f, 0.50f, 0.055f, 0.12f, 0.02f), Color.white, Line, 0.022f);
-                c.Fill((x, y) => WinterCanvas.Box(x, y, 0.15f, 0.40f, 0.035f, 0.012f, 0.004f), dark);
+                c.Shape((x, y) => WinterCanvas.Box(x, y - up, 0.15f, 0.50f, 0.055f, 0.12f, 0.02f), Color.white, Line, 0.022f);
+                c.Fill((x, y) => WinterCanvas.Box(x, y - up, 0.15f, 0.40f, 0.035f, 0.012f, 0.004f), dark);
                 // the band around the neck
-                c.Shape((x, y) => WinterCanvas.Box(x, y, 0f, 0.61f, 0.235f, 0.058f, 0.05f), Color.white, Line, 0.022f);
-                c.Fill((x, y) => Mathf.Max(WinterCanvas.Box(x, y, 0f, 0.61f, 0.213f, 0.036f, 0.03f), y - 0.595f), new Color(0.80f, 0.80f, 0.84f));
+                c.Shape((x, y) => WinterCanvas.Box(x, y - up, 0f, 0.61f, 0.235f, 0.058f, 0.05f), Color.white, Line, 0.022f);
+                c.Fill((x, y) => Mathf.Max(WinterCanvas.Box(x, y - up, 0f, 0.61f, 0.213f, 0.036f, 0.03f), y - up - 0.595f), new Color(0.80f, 0.80f, 0.84f));
                 scarfSprite = c.ToSprite("cc_snowman_scarf");
                 return scarfSprite;
             }

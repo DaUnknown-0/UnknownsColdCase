@@ -406,7 +406,7 @@ def build_pieces(M, cells):
             f0, f1 = x - wm / 2, x + wm / 2
             if gw > 0:
                 f0, f1 = x - gw / 2, x + gw / 2
-                glass = (f0, y, f1, y + plan.SPERRTIEFE)
+                glass = (f0, y, f1, y + plan.SPERRTIEFE_MOTIV.get(m, plan.SPERRTIEFE))
             pieces.append(Piece(m, room, kind, key, im, x - im.width / 2 / PPM, y - pad / PPM, y, f0, f1, glass, host))
         elif kind == "flat":
             # y = Vorderkante; Standlinie an der Hinterkante, damit jeder darauf Stehende davor sortiert wird

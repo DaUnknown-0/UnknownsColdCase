@@ -36,10 +36,13 @@ internal static class WinterManorXmas
     public static readonly Vector2[][] Glass =
     {
         new Vector2[] { new(2.850f, 1.850f), new(3.950f, 1.850f), new(3.950f, 2.250f), new(2.850f, 2.250f) },
+        new Vector2[] { new(3.550f, 1.350f), new(4.250f, 1.350f), new(4.250f, 1.750f), new(3.550f, 1.750f) },
         new Vector2[] { new(-4.700f, 2.350f), new(-4.300f, 2.350f), new(-4.300f, 2.750f), new(-4.700f, 2.750f) },
         new Vector2[] { new(-3.300f, 12.950f), new(-2.700f, 12.950f), new(-2.700f, 13.350f), new(-3.300f, 13.350f) },
         new Vector2[] { new(-14.750f, -6.650f), new(-14.250f, -6.650f), new(-14.250f, -6.250f), new(-14.750f, -6.250f) },
         new Vector2[] { new(10.200f, -5.650f), new(11.800f, -5.650f), new(11.800f, -5.250f), new(10.200f, -5.250f) },
+        new Vector2[] { new(10.050f, 3.050f), new(10.750f, 3.050f), new(10.750f, 3.450f), new(10.050f, 3.450f) },
+        new Vector2[] { new(15.930f, -1.600f), new(16.870f, -1.600f), new(16.870f, -1.100f), new(15.930f, -1.100f) },
         new Vector2[] { new(2.200f, -12.850f), new(3.800f, -12.850f), new(3.800f, -12.450f), new(2.200f, -12.450f) },
         new Vector2[] { new(9.100f, -14.650f), new(9.900f, -14.650f), new(9.900f, -14.250f), new(9.100f, -14.250f) },
         new Vector2[] { new(17.400f, -18.250f), new(18.200f, -18.250f), new(18.200f, -17.850f), new(17.400f, -17.850f) },

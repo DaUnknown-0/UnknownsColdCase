@@ -8,11 +8,12 @@ namespace UnknownsColdCase;
 
 internal static class ColdCaseAssetCatalog
 {
-    public const string Tag = "v1";
+    public const string Tag = "v2";
 
     public static readonly (string Name, long Size, string Sha256)[] Files =
     {
-        ("cookies_art.hwp", 481549L, "20c7876d159d43eb753271e489d5aa07a545ed241ba3b6c558a0541e6bae2755"),
+        ("cookies_art.hwp", 844033L, "2c3338f74026f12e7ef5153141c118877ca0340db0321ae0904cf5dfb6072afd"),
+        ("extras_art.hwp", 732683L, "b3d31a05dd064455794591f521f8eb4bdefcccec99ee6ea159fd2b11cdd25a87"),
         ("glacier_map.hwp", 9158693L, "ea6cde4da4af2107919d0a331bf3e49365392ea29dbb5811bf396360cb45796c"),
         ("glacier_tasks.hwp", 11799098L, "ad5574824ed9a95cca767cf6bf6519021af94118e65a99ecf31d0b9265320460"),
         ("hats_hw_conductor.hwp", 701562L, "f28746ce50c06386080c703fd36792befe52cb4290a1a3024c3b31b48573a76e"),

@@ -35,11 +35,14 @@ PPM = 160
 
 # Zelle des Blatts -> Art, Hoehe des Sprites in Metern, Glas-Sperre am Fuss (Breite in m, 0 = keine)
 KINDS = {
-    "xmas_baum": (0, 2.7, 1.1), "xmas_baum_klein": (1, 1.5, 0.6), "xmas_geschenke": (2, 0.65, 0.0),
+    "xmas_baum": (0, 2.7, 1.1), "xmas_baum_klein": (1, 1.5, 0.6), "xmas_geschenke": (2, 0.65, 0.70),
     "xmas_nussknacker": (3, 1.8, 0.4), "xmas_adventskranz": (4, 1.0, 0.5), "xmas_lebkuchenhaus": (5, 1.1, 0.9),
     "xmas_festtafel": (6, 1.25, 1.6), "xmas_schlitten": (7, 1.3, 1.6), "xmas_rentier_a": (8, 1.6, 0.8),
-    "xmas_rentier_b": (9, 1.5, 0.8), "xmas_schneemann": (10, 1.8, 0.7), "xmas_holzkiste": (11, 0.95, 0.0),
+    "xmas_rentier_b": (9, 1.5, 0.8), "xmas_schneemann": (10, 1.8, 0.7), "xmas_holzkiste": (11, 0.95, 0.94),
 }
+# Sperren mit eigener Tiefe: Art -> (Unterkante, Oberkante) relativ zur Standlinie (sonst -0,05 bis 0,35).
+# Kollisionspruefung 16.12. (W-5): die Brennholzkiste sperrt 15,93..16,87 / -1,60..-1,10.
+GLASS_DEPTH = {"xmas_holzkiste": (0.0, 0.5)}
 # Platz: (Art, Mitte x, Standlinie y) in Weltmetern (Hausuebersicht mit Raster, Freeplay 06.11.).
 # Kollisionspruefung 08.11.: Baum, Baeumchen und Nussknacker umgesetzt. Der Baum stand 0,47 m hinter der Daten-Konsole
 # (sie verlor ihre Grundflaeche, man lief ins Bild) und 0,4 m vor der Osttuer, das Baeumchen genau auf Vent 3 (wer dort
@@ -153,7 +156,8 @@ def main():
         L.append(f'        ("{kind}", {n}, {x}, {y}, {im.width}, {im.height}, {wx:.3f}f, {wy:.3f}f, {base:.3f}f, {cx - w_m / 2:.3f}f, {cx + w_m / 2:.3f}f),')
         gw = KINDS[kind][2]
         if gw > 0:
-            glass.append((cx - gw / 2, base - 0.05, cx + gw / 2, base + 0.35))
+            d0, d1 = GLASS_DEPTH.get(kind, (-0.05, 0.35))
+            glass.append((cx - gw / 2, base + d0, cx + gw / 2, base + d1))
     # Herd an seinem alten Platz; die Sperre deckt genau seine Grundflaeche (dann sortiert Atlas ihn an der Hinterkante)
     hx, hy = console_at(data, ckey)
     x, top = pos["herd"]

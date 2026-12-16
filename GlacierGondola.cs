@@ -71,6 +71,10 @@ internal sealed class GlacierGondola : IAtlasMapWorld
     private Transform _root;
     private readonly List<GameObject> _objs = new();
     private SpriteRenderer _front0, _front1, _fade;
+    // Kollision der parkenden Kabinen (Kollisionspruefung 16.12.2026, Fund G-1): die Talkabine war durchlaufbar, und der
+    // gemalte Block an der Bergstation blieb stehen, waehrend die Kabine unterwegs war. Beide gelten jetzt nur im Stand.
+    private Collider2D _blockValley, _blockSummit;
+    private bool _blocksOn = true;
     private bool _camOwned;
     private float _lastGap = -1f, _topZ = float.NaN, _errAt;
     private byte _lastRider = NoRider;
@@ -164,6 +168,8 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         _objs.Clear();
         if (_fade != null) Object.Destroy(_fade.gameObject);
         _fade = null; _front0 = _front1 = null;
+        try { if (_blockSummit != null) _blockSummit.enabled = true; } catch { }
+        _blockValley = _blockSummit = null;
         _ferry = null; _root = null; _diag = null;
         if (Current == this) Current = null;
         RiderNow = NoRider;
@@ -258,6 +264,55 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         return sr;
     }
 
+    /// <summary>
+    /// Sperrflaechen unter den parkenden Kabinen: an der Bergstation die vorhandene Glasflaeche des Requisits "gondel"
+    /// (tools/glacier_layout.py, 16,3..17,7 / 11,7..12,7), an der Talstation eine eigene in gleicher Lage zur Kabine.
+    /// Ebene ShortObjects wie Atlas' Glas: haelt Spieler auf, wirft keinen Sichtschatten.
+    /// </summary>
+    private void BuildBlocks(Transform root)
+    {
+        _blockValley = _blockSummit = null;
+        _blocksOn = true;
+        try
+        {
+            var probe = new Vector2(CabinSummit.x, CabinSummit.y - 0.45f);
+            // Atlas baut das Glas neben der Kartenwelt (Schiff/Atlas_Museum/Atlas_Glass), darum vom Schiff aus suchen
+            foreach (var c in root.root.GetComponentsInChildren<PolygonCollider2D>(true))
+            {
+                if (c == null || c.gameObject.layer != 12 || !c.gameObject.name.StartsWith("Glass_")) continue;
+                var b = c.bounds;
+                if (b.size.x > 2.2f || b.size.y > 1.6f) continue;
+                if (probe.x < b.min.x || probe.x > b.max.x || probe.y < b.min.y || probe.y > b.max.y) continue;
+                _blockSummit = c;
+                break;
+            }
+            var go = new GameObject("ColdCase_Gondola_BlockValley") { layer = 12 };
+            go.transform.SetParent(_root, false);
+            var ls = _root.lossyScale;
+            go.transform.localScale = new Vector3(1f / ls.x, 1f / ls.y, 1f);
+            go.transform.position = new Vector3(CabinValley.x - 0.075f, CabinValley.y - 0.575f, 0f);   // Kabinenboden: x -17,2..-15,95, y -8,45..-7,8
+            var box = go.AddComponent<BoxCollider2D>();
+            box.size = new Vector2(1.25f, 0.65f);
+            _objs.Add(go);
+            _blockValley = box;
+            if (_blockSummit == null) ColdCasePlugin.Logger.LogWarning($"{LogPrefix} no block found under the summit cabin");
+        }
+        catch (Exception e) { ColdCasePlugin.Logger.LogWarning($"{LogPrefix} cabin blocks: {e.Message}"); }
+    }
+
+    /// <summary>Im Stand sperren die Kabinen, waehrend der Fahrt (beide sind dann unterwegs) ist der Boden frei.</summary>
+    private void BlockTick(bool parked)
+    {
+        if (parked == _blocksOn) return;
+        _blocksOn = parked;
+        try
+        {
+            if (_blockValley != null) _blockValley.enabled = parked;
+            if (_blockSummit != null) _blockSummit.enabled = parked;
+        }
+        catch { }
+    }
+
     /// <summary>Tiefe wie eine Figur, die an baseY steht (AtlasMuseumBuilder.SortZ mit dem ueblichen Fussversatz).</summary>
     private static float SortZ(float baseY) => (baseY + 0.3636f) / 1000f;
 
@@ -349,6 +404,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             }
             catch (Exception e) { ColdCasePlugin.Logger.LogWarning($"{LogPrefix} prop gondel: {e.Message}"); }
 
+            g.BuildBlocks(root);
             g._diag = Diag.Wanted || Diag.DuoWanted ? new Diag(g) : null;
             ColdCasePlugin.Logger.LogInfo($"{LogPrefix} ready: two cabins, {speed:F2} m/s, {gap:F1} s in the clouds, ride {ride:F1} s " +
                                           $"vs. walk {walk:F1} s ({ride / walk * 100f:F0} %), painted prop hidden {hidden}, " +
@@ -378,6 +434,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             SyncFront(g._front1, f.OtherCar);
             g.CameraTick(f.LocalRiding, f.GapProgress);
             g.BodyTick(f, rider);
+            g.BlockTick(!f.Running);
             g._diag?.Tick(f);
         }
 
