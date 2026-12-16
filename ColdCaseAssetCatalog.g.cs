@@ -8,7 +8,7 @@ namespace UnknownsColdCase;
 
 internal static class ColdCaseAssetCatalog
 {
-    public const string Tag = "v2";
+    public const string Tag = "v3";
 
     public static readonly (string Name, long Size, string Sha256)[] Files =
     {
@@ -38,7 +38,7 @@ internal static class ColdCaseAssetCatalog
         ("hats_hw_xmastree.hwp", 677305L, "17440bebdc59d9dedcb6909f793aa3c25e33264df320e237444443fd4659560b"),
         ("hats_hw_yeti.hwp", 662726L, "770dd82450e883f91e080866c0ac76b6c09fa4228368664bb143b8f981a416e7"),
         ("krampusmarket_map.hwp", 11227785L, "79686fa3c09caddf0f58502cb6df62427bb681886c33535e28b56fa886fac501"),
-        ("pets_winter.hwp", 5898296L, "e0ed2d147ac16d8db1e88f20f16f3a00c47b9ca739a05595a38075d6fb1fae39"),
+        ("pets_winter.hwp", 7455528L, "e4dde3ebe54179cb405504747b5baf653668b77fd214a30b63e341529c775a75"),
         ("polarwinter_map.hwp", 12564885L, "ae357189f8505ed5e5056bc9bcdfdc1cb43e146352214f180102012cfe19e5c8"),
         ("wmanor_map.hwp", 34164932L, "da09f7864fa2c796c5956059ef46b66f2deb01c56150fc27d1b2bd906a31043d"),
         ("wmanor_summon.hwp", 3180213L, "790eefd39c4fe78d8fee53692366c32a60ab0320342b728179f96c215f074fe9"),
