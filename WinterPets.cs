@@ -3,7 +3,7 @@
 
 /*
  * WinterPets - the winter pets (Mini Reindeer, Scarf Penguin, Gingerbread Man, Mini Krampus; User 06.11.: "alle neuen Haustiere
- * bis auf Fledermaus und Bit in die Weihnachts-Mod"). Drawn by MiniMax H3-Image (01.12.), moving since 12.12. (Assets/Branding/pet_anim
+ * bis auf Fledermaus und Bit in die Weihnachts-Mod"; Gingerdead Man added 13.12.). Drawn by MiniMax H3-Image (01.12.), moving since 12.12. (Assets/Branding/pet_anim
  * bends the one standing picture into walk, idle and pet frames). The sheets are not in the DLL: they come from the asset
  * repository (package "pets_winter", ColdCaseAssets), so the pets are handed over once that package is there.
  *
@@ -24,6 +24,7 @@ internal static class WinterPets
     private static readonly (string Key, string Name)[] Pets =
     {
         ("reindeer", "Mini Reindeer"), ("penguin", "Scarf Penguin"), ("gingerbread", "Gingerbread Man"), ("krampus", "Mini Krampus"),
+        ("gingerdead", "Gingerdead Man"),   // 13.12.: the gingerbread victim (sad face, stitched belly, jam), the mod's own cold case
     };
 
     /// <summary>Hands the pets over as soon as their package is there (at once on a normal start, else after the download;
