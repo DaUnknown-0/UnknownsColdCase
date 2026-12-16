@@ -200,6 +200,32 @@ namespace UnknownsColdCase {
             for (int i = 0; i < _a.Length && i < k.Length; i++) _a[i] *= k[i];
         }
 
+        /// <summary>
+        /// Lays a picture (rows from the bottom) over the whole canvas, stretched to fit, with bilinear sampling.
+        /// alpha scales how strongly it covers what is already painted.
+        /// </summary>
+        public void Blit(Color32[] src, int sw, int sh, float alpha = 1f) {
+            if (src == null || sw < 1 || sh < 1 || src.Length < sw * sh) return;
+            for (int j = 0; j < H; j++) {
+                float v = (j + 0.5f) / H * sh - 0.5f;
+                int y0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, sh - 1), y1 = Mathf.Min(y0 + 1, sh - 1);
+                float fy = Mathf.Clamp01(v - y0);
+                for (int i = 0; i < W; i++) {
+                    float u = (i + 0.5f) / W * sw - 0.5f;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, sw - 1), x1 = Mathf.Min(x0 + 1, sw - 1);
+                    float fx = Mathf.Clamp01(u - x0);
+                    Color32 a = src[y0 * sw + x0], b = src[y0 * sw + x1], c = src[y1 * sw + x0], d = src[y1 * sw + x1];
+                    // weight the colours by their alpha, or the transparent surroundings bleed dark into the rim
+                    float wa = (1f - fx) * (1f - fy) * a.a, wb = fx * (1f - fy) * b.a, wc = (1f - fx) * fy * c.a, wd = fx * fy * d.a;
+                    float sum = wa + wb + wc + wd;
+                    if (sum <= 0f) continue;
+                    var col = new Color((a.r * wa + b.r * wb + c.r * wc + d.r * wd) / sum / 255f, (a.g * wa + b.g * wb + c.g * wc + d.g * wd) / sum / 255f,
+                                        (a.b * wa + b.b * wb + c.b * wc + d.b * wd) / sum / 255f, sum / 255f * alpha);
+                    Blend(j * W + i, col, 1f);
+                }
+            }
+        }
+
         public Sprite ToSprite(string name) {
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = name };
             var px = new Color32[W * H];

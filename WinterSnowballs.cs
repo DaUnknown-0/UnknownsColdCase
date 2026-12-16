@@ -58,6 +58,7 @@ namespace UnknownsColdCase {
         private static float nextThrow;
         private static bool hinted;
         private static Sprite ballSprite, shadowSprite, puffSprite, splatSprite;
+        private static bool ballDrawn, splatDrawn;
 
         /// <summary>Self test: behave as if the lobby were open (the freeplay has none).</summary>
         internal static bool DiagForce;
@@ -357,7 +358,11 @@ namespace UnknownsColdCase {
             static readonly Color Snow = new Color(0.96f, 0.98f, 1f);
             static readonly Color Shade = new Color(0.74f, 0.83f, 0.93f);
 
-            internal static Sprite Ball() {
+            // drawn pictures (extras_art): the ball 0.27 units across like the painted one, the splat a little wider than tall
+            internal static Sprite Ball() => WinterArt.Or(ref ballSprite, ref ballDrawn, "snowball.png", 0.27f, 0.5f, 0.5f, BallPainted);
+            internal static Sprite Splat() => WinterArt.Or(ref splatSprite, ref splatDrawn, "snow_splat.png", 0.74f, 0.5f, 0.5f, SplatPainted);
+
+            private static Sprite BallPainted() {
                 if (ballSprite != null) return ballSprite;
                 var c = new WinterCanvas(0.32f, 0.32f, 256f, 0.16f, 0.16f);
                 c.Shape((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.13f), Snow, Line, 0.024f);
@@ -380,7 +385,7 @@ namespace UnknownsColdCase {
             }
 
             // snow left on the floor: a few lumps around the middle
-            internal static Sprite Splat() {
+            private static Sprite SplatPainted() {
                 if (splatSprite != null) return splatSprite;
                 var c = new WinterCanvas(0.8f, 0.8f, 160f, 0.4f, 0.4f);
                 var rnd = new System.Random(11);

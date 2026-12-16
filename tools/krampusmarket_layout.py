@@ -134,8 +134,8 @@ TASK_REWORK = {
 }
 VENTS = {
     0: W(4, 4), 1: W(4, 13.5), 2: W(10.5, 28), 3: W(19.5, 28),
-    4: W(17.5, 2.6), 5: W(32.4, 3.2), 6: W(40, 4.2),
-    7: W(40, 13), 8: W(41, 22), 9: W(39.5, 27.5), 10: W(34.4, 22.05),
+    4: W(17.5, 2.6), 5: W(31.55, 3.2), 6: W(40, 4.2),
+    7: W(40, 13), 8: W(41, 22), 9: W(39.5, 27.5), 10: W(34.2, 21.05),
 }
 VENT_NETS = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9, 10]]
 VENT_BRIDGES = []
@@ -187,7 +187,9 @@ def _stall_rows():
     return rows
 
 
-BLOCKERS = []                               # bis 15.11.: _stall_rows() (eine Sperre je Bogen)
+# bis 15.11.: _stall_rows() (eine Sperre je Bogen). Seit 16.12. nur das Pult von DataConsole/2 (K-3: die Konsole bekommt
+# keine automatische Grundflaeche, der oestliche Teil war begehbar).
+BLOCKERS = [("rect", -2.15, 4.42, -0.93, 4.72)]
 
 PROPS = [
     ("baum", ("circle", 0.0, 0.7, 0.55), "glass"),
@@ -240,6 +242,10 @@ def _stall_hit(kind, shape):
 HITBOX.update({(k, s): _stall_hit(k, s) for k, s, _m in _STALLS})
 # Krampus-Figur (Pruefung 15.11., K-3): der Steinsockel reichte 0,3 m westlich und suedlich ueber den Kreis
 HITBOX[("krampus", ("circle", -2.9, 2.4, 0.5))] = ("rect", -3.66, 1.92, -2.14, 2.8)
+# Pruefung 16.12. (K-1, K-2): Hobelbank bis unter die Platte, Uhrwerk am ganzen Gestell
+HITBOX[("hobelbank", ("rect",) + R(33.8, 22.4, 1.8, 0.6))] = ("rect", 11.8, -8.0, 13.6, -7.0)
+HITBOX[("uhrwerk", ("circle",) + W(32.6, 4.2) + (0.6,))] = ("rect", 9.95, 10.2, 11.45, 11.3)
+assert all(any((k, s) == (pk, ps) for pk, ps, _m in PROPS) for k, s in HITBOX), "HITBOX ohne passendes Objekt"
 PROP_COLORS = {
     "baum": (40, 110, 60), "karussell": (200, 90, 110), "kessel": (110, 80, 60), "ofen": (120, 70, 50),
     "uhrwerk": (170, 150, 80), "krippe": (150, 112, 74), "hobelbank": (150, 112, 74),

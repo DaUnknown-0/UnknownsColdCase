@@ -153,7 +153,7 @@ TASK_REWORK = {
 }
 VENTS = {
     0: W(9.2, 11.6), 1: W(3, 27.5), 2: W(14, 23), 3: W(13.5, 28.4),
-    4: W(16.69, 18.58), 5: W(22.5, 27.5), 6: W(30.5, 18.4), 7: W(32, 26.5),
+    4: W(16.69, 18.58), 5: W(22.5, 27.5), 6: W(29.35, 18.4), 7: W(32, 26.5),
     8: W(23.80, 4.01), 9: W(31, 3), 10: W(40.5, 4), 11: W(40, 12.5),
 }
 VENT_NETS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]
@@ -191,8 +191,8 @@ PROPS = [
     ("schneemann", ("circle",) + W(36.4, 28.0) + (0.35,), "glass"),
     ("bank", ("rect",) + R(19.0, 6.2, 1.6, 0.5), "glass"),
     ("bank", ("rect",) + R(28.6, 22.6, 1.6, 0.5), "glass"),
-    ("wegweiser", ("circle",) + W(25.4, 9.6) + (0.15,), "deco"),
-    ("wegweiser", ("circle",) + W(4.6, 20.2) + (0.15,), "deco"),
+    ("wegweiser", ("circle",) + W(25.4, 9.6) + (0.15,), "glass"),
+    ("wegweiser", ("circle",) + W(4.6, 20.2) + (0.15,), "glass"),
     ("tanne_klein", ("circle",) + W(26.2, 2.0) + (0.3,), "glass"),
     ("tanne_klein", ("circle", 5.55, -13.5, 0.3), "deco"),             # vorher auf der Eisflaeche (Ecke unten links)
 ]
@@ -306,6 +306,26 @@ def _hit(kind, shape):
 
 
 HITBOX = {(k, s): _hit(k, s) for k, s, _m in PROPS if k in ("seilrad", "kanone", "schneekanone")}
+# Kollisionspruefung 16.12. (G-2 bis G-7)
+HITBOX.update({
+    # Saunabank und lange Tische: vorher nur ein Frontstreifen, man stand auf Bank bzw. Tischplatte. Die Bank ist am
+    # Ostende abgestuft, sonst kommt man nicht mehr an LowerEngine/DivertPowerConsole/1 (10,45 / -3,25). Der Osttisch
+    # endet bei 3,1 statt 3,3, sonst bleiben an der Nordtuer nur 0,85 m.
+    ("saunabank", ("rect",) + R(29.8, 19.2, 3, 0.6)): ("poly", [(7.8, -4.8), (10.8, -4.8), (10.8, -3.75), (9.7, -3.75),
+                                                              (9.7, -3.35), (9.0, -3.35), (9.0, -3.0), (7.8, -3.0)]),
+    ("tisch", ("rect",) + R(16.2, 12.6, 3, 0.8)): ("rect", -5.8, 1.6, -2.8, 3.3),
+    ("tisch", ("rect",) + R(22.8, 12.6, 3, 0.8)): ("rect", 0.8, 1.6, 3.8, 3.1),
+    # beide Wartebaenke sind schraeg gezeichnet: zwei versetzte Rechtecke als ein Polygon
+    ("wartebank", Q(13.4, 10.6, 15.2, 11.05)): ("poly", [(13.4, 10.6), (14.3, 10.6), (14.3, 11.05), (15.2, 11.05),
+                                                         (15.2, 11.55), (14.3, 11.55), (14.3, 11.15), (13.4, 11.15)]),
+    # in der Talstation bleibt die Ecke vorn rechts zu: frei waere sie eine Tasche (0,3 m bis zum Skiregal)
+    ("wartebank", Q(-19.1, -13.85, -17.2, -13.4)): ("poly", [(-19.1, -13.85), (-17.2, -13.85), (-17.2, -12.85),
+                                                             (-18.2, -12.85), (-18.2, -13.3), (-19.1, -13.3)]),
+    # Wegweiser: Schneefuss
+    ("wegweiser", ("circle",) + W(25.4, 9.6) + (0.15,)): ("ellipse", 3.38, 5.45, 0.3, 0.18),
+    ("wegweiser", ("circle",) + W(4.6, 20.2) + (0.15,)): ("ellipse", -17.43, -5.15, 0.3, 0.18),
+})
+assert all(any((k, s) == (pk, ps) for pk, ps, _m in PROPS) for k, s in HITBOX), "HITBOX ohne passendes Objekt"
 PROP_COLORS = {
     "kamin": (120, 70, 50), "tisch": (150, 112, 74), "theke": (130, 92, 60), "saunabank": (176, 140, 96),
     "seilrad": (90, 96, 110), "kanone": (110, 116, 128), "schneekanone": (190, 196, 210), "skiregal": (170, 70, 60),

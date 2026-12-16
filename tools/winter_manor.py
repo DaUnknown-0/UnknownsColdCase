@@ -12,7 +12,8 @@
 #
 #   python tools/winter_manor.py           alles
 #   python tools/winter_manor.py --preview nur die Vorschau tools/_wmanor/preview.jpg (verkleinerter Boden)
-#   python tools/winter_manor.py --fix-only nur COLLISION_FIXES auf die vorhandene WinterManorData.g.cs anwenden
+#   python tools/winter_manor.py --fix-only nur COLLISION_FIXES, COLLISION_ADD und VENT_FIXES auf die vorhandene
+#                                           WinterManorData.g.cs anwenden (keine Bilder)
 
 import math
 import random
@@ -49,13 +50,30 @@ def W(x, y):
 
 # Kollision, die in der Winterfassung vom Hollowmere-Original abweicht (Kollisionspruefung 08.11.: Form gegen das heutige
 # GPT-Bild gemessen). Schluessel = Bounding-Box der Form in Weltmetern, Wert = ("x", neues x0, neues x1) streckt die Form
-# waagerecht, ("shift", dx, dy) verschiebt sie. Eine Form, die nicht (mehr) passt, meldet sich beim Lauf.
+# waagerecht, ("shift", dx, dy) verschiebt sie, ("rect", x0, y0, x1, y1) ersetzt sie durch dieses Rechteck. Eine Form, die
+# nicht (mehr) passt, meldet sich beim Lauf.
 COLLISION_FIXES = [
     ((11.50, 12.95, 13.40, 13.55), ("x", 11.80, 13.10)),     # Kleiderstange (Box Room): Gestell 11,80 bis 13,10
     ((14.45, -4.70, 16.15, -4.25), ("x", 14.00, 16.60)),     # Buecherregal (Study): GPT-Regal 13,97 bis 16,63
     ((5.12, -11.80, 6.12, -11.30), ("shift", -0.25, 0.0)),   # Lichtstativ (Driveway, gespiegelt): Beine 4,91 bis 5,84
     ((-11.80, 0.40, -10.00, 1.40), ("x", -11.60, -10.20)),   # Kohlenhaufen (Boiler Room, 15.11. W-4): Haufen + Schaufel -11,64 bis -10,16
+    ((0.65, -15.45, 2.45, -15.00), ("rect", 0.55, -14.95, 2.55, -14.45)),   # Buffettisch (Driveway, 16.12. W-2): Block lag suedlich der Beine
 ]
+
+# Glas-Sperren, die es im Hollowmere-Original gar nicht gibt (Kollisionspruefung 16.12.): (x0, y0, x1, y1) in Weltmetern,
+# werden ans Ende von Glass gehaengt. Was schon drinsteht, kommt nicht ein zweites Mal.
+COLLISION_ADD = [
+    (19.16, -14.90, 19.34, -14.65),     # W-1: Pfahl der Vogelscheuche (ihre Grundflaeche ist in WinterManor.cs aus)
+    (20.45, -14.90, 20.65, -14.65),     # W-1: Glockenpfosten daneben
+    (-9.60, 7.50, -8.54, 7.85),         # W-3: westlicher Waeschestaender (Laundry)
+    (-7.46, 7.50, -6.40, 7.85),         # W-3: oestlicher Waeschestaender; unter dem mittleren bleiben 1,08 m Durchgang
+]
+
+# Vents, die im Winter anders stehen (Kollisionspruefung 16.12.: unter Bildern aus dem Nachbarraum verdeckt). Weltmeter.
+VENT_FIXES = {
+    5: (-14.25, -3.75),                 # W-12: Long Library, lag unter der verhuellten Engelsstatue
+    8: (14.90, -2.60),                  # W-11: Fireplace Room, lag unter dem Buecherregal
+}
 
 
 def fix_collision(cs):
@@ -72,6 +90,9 @@ def fix_collision(cs):
             if how[0] == "x":
                 k = (how[2] - how[1]) / (bb[2] - bb[0])
                 pts = [(how[1] + (x - bb[0]) * k, y) for x, y in pts]
+            elif how[0] == "rect":
+                x0, y0, x1, y1 = how[1:]
+                pts = [(x1, y1), (x1, y0), (x0, y0), (x0, y1)]
             else:
                 pts = [(x + how[1], y + how[2]) for x, y in pts]
             return "new Vector2[] { " + ", ".join(f"new({x:.3f}f, {y:.3f}f)" for x, y in pts) + " }"
@@ -84,6 +105,26 @@ def fix_collision(cs):
         if i not in done:
             print(f"WARN collision fix {key} found no shape (schon angewandt oder Original geaendert?)")
     print(f"collision fixes: {len(done)}/{len(COLLISION_FIXES)}")
+    added = 0
+    for x0, y0, x1, y1 in COLLISION_ADD:
+        poly = "new Vector2[] { " + ", ".join(f"new({x:.3f}f, {y:.3f}f)" for x, y in ((x1, y1), (x1, y0), (x0, y0), (x0, y1))) + " }"
+        if poly in body:
+            continue
+        m = list(re.finditer(r"new Vector2\[\] \{[^}]*\}", body))[-1]
+        body = body[:m.end()] + ",\n        " + poly + body[m.end():]
+        added += 1
+    print(f"collision adds: {added} neu, {len(COLLISION_ADD) - added} schon da")
+    return cs[:a] + body + cs[b:]
+
+
+def fix_vents(cs):
+    a = cs.index("Vents = new()")
+    b = cs.index("};", a)
+    body = cs[a:b]
+    for key, (x, y) in VENT_FIXES.items():
+        body, n = re.subn(rf"(\[{key}\] = )new\(-?[0-9.]+f, -?[0-9.]+f\)", rf"\g<1>new({x:.3f}f, {y:.3f}f)", body)
+        if n != 1:
+            print(f"WARN vent fix {key}: {n} matches")
     return cs[:a] + body + cs[b:]
 
 
@@ -280,7 +321,7 @@ def floor_only():
 
 def main(argv):
     if "--fix-only" in argv:
-        OUT_CS.write_text(fix_collision(OUT_CS.read_text(encoding="utf-8")), encoding="utf-8")
+        OUT_CS.write_text(fix_vents(fix_collision(OUT_CS.read_text(encoding="utf-8"))), encoding="utf-8")
         return
     if "--floor-only" in argv:
         floor_only()
@@ -337,6 +378,7 @@ def main(argv):
     cs = cs.replace("namespace UnknownsHalloween;", "namespace UnknownsColdCase;")
     cs = cs.replace("internal static class VillaLarge", "internal static class WinterManorData")
     cs = fix_collision(cs)
+    cs = fix_vents(cs)
     cs = winter_consoles(cs)
     OUT_CS.parent.mkdir(parents=True, exist_ok=True)
     OUT_CS.write_text(cs, encoding="utf-8")

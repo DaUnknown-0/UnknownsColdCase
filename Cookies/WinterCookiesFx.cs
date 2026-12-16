@@ -679,7 +679,7 @@ namespace UnknownsColdCase {
         private static SpriteRenderer popupIcon, popupBack;
         private static bool popupPicture;
         private static float popupAt;
-        private const float PopupLife = 6.5f;
+        private const float PopupLife = 8f;      // 6.5 s until 2026-12-16, longer since the card explains the effect
 
         internal static void ShowPopup(byte kind, string kindName, CookieEffect shown, CookieEffect real, bool imp, byte param, string extra) {
             try {
@@ -723,8 +723,9 @@ namespace UnknownsColdCase {
                     tint = Tint(shown);
                 } else body = Line(real, imp, param);
                 if (!string.IsNullOrEmpty(extra)) body = real == CookieEffect.Regurgitate || real == CookieEffect.GuidingMint || real == CookieEffect.SwapSweet ? extra : body + " " + extra;
-                // User 2026-10-21: the card names the cookie and the effect, without the line that explains it
-                if (EffectsHidden) {
+                // User 2026-10-21: the card names the cookie and the effect, without the line that explains it.
+                // User 2026-12-16: a short description of what the snack did belongs on the card again (CardExplains).
+                if (EffectsHidden && !CardExplains) {
                     string real2 = WinterCookies.IsStandIn(shown) ? $" <color=#{Hex(Tint(real))}>({CookieFx.Name(real)})</color>" : "";
                     SetCardText(kindName, $"<color=#{Hex(tint)}>{name}</color>{real2}", "");
                 }
@@ -759,6 +760,9 @@ namespace UnknownsColdCase {
         }
 
         internal static bool EffectsHidden => true;
+        /// <summary>The eater's card carries the line that says what the snack did (since 2026-12-16). The "Saved" card
+        /// still does not say which snack stopped the kill.</summary>
+        internal static bool CardExplains => true;
 
         internal static string PoisonLine(bool de) => de
             ? "Dieses Plätzchen war tödlich. Deine Leiche liegt dort, wo du gegessen hast."
@@ -768,7 +772,7 @@ namespace UnknownsColdCase {
             ShowPopup(WinterCookies.PoisonKind, WinterCookies.KindNames[WinterCookies.PoisonKind], CookieEffect.NothingQ, CookieEffect.NothingQ, false, byte.MaxValue, null);
             if (popupText == null) return;
             bool de = WinterCookies.De();
-            SetCardText(WinterCookies.KindNames[WinterCookies.PoisonKind], $"<color=#B98CFF>{(de ? "Tödlich" : "Deadly")}</color>", EffectsHidden ? "" : PoisonLine(de));
+            SetCardText(WinterCookies.KindNames[WinterCookies.PoisonKind], $"<color=#B98CFF>{(de ? "Tödlich" : "Deadly")}</color>", EffectsHidden && !CardExplains ? "" : PoisonLine(de));
         }
 
         // ---- a short line in the middle of the screen (an empty cabinet), only on the searcher's client ----

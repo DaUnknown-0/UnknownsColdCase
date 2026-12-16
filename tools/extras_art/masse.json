@@ -1,0 +1,45 @@
+{
+  "mistletoe.png": {
+    "breite": 325,
+    "hoehe": 320
+  },
+  "lobby_tree.png": {
+    "breite": 410,
+    "hoehe": 560
+  },
+  "tree_bauble.png": {
+    "breite": 79,
+    "hoehe": 96
+  },
+  "tree_star.png": {
+    "breite": 135,
+    "hoehe": 128
+  },
+  "snow_heap.png": {
+    "breite": 368,
+    "hoehe": 220
+  },
+  "snowman.png": {
+    "breite": 370,
+    "hoehe": 336,
+    "hals_zeile": 124,
+    "kopf_oberkante": 5,
+    "fuss_zeile": 320
+  },
+  "black_ice.png": {
+    "breite": 256,
+    "hoehe": 256
+  },
+  "snowball.png": {
+    "breite": 64,
+    "hoehe": 64
+  },
+  "snow_splat.png": {
+    "breite": 236,
+    "hoehe": 160
+  },
+  "ice_block.png": {
+    "breite": 277,
+    "hoehe": 308
+  }
+}

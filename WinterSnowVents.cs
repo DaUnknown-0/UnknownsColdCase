@@ -35,6 +35,7 @@ namespace UnknownsColdCase {
         private static readonly Dictionary<int, Heap> heaps = new();
         private static readonly List<(GameObject go, float born)> puffs = new();
         private static Sprite heapSprite, ringSprite, puffSprite;
+        private static bool heapDrawn;
         private static GameObject ring;
         private static SpriteRenderer ringSr;
         private static float dig;
@@ -286,7 +287,10 @@ namespace UnknownsColdCase {
         // ---------------------------------------------------------------- pictures
         private static readonly Color Line = new Color(0.22f, 0.30f, 0.42f);
 
-        private static Sprite HeapSprite() {
+        // The drawn heap (extras_art, 368 x 220 px), its middle a little below the middle of the picture like the painted one.
+        private static Sprite HeapSprite() => WinterArt.Or(ref heapSprite, ref heapDrawn, "snow_heap.png", 1.12f, 0.5f, 0.42f, HeapPainted);
+
+        private static Sprite HeapPainted() {
             if (heapSprite != null) return heapSprite;
             var c = new WinterCanvas(1.2f, 0.8f, 180f, 0.6f, 0.32f);
             var snow = new Color(0.96f, 0.98f, 1f);

@@ -20,7 +20,7 @@
 # KEEP unten muss zu den EmbeddedResource-Eintraegen der csproj passen (das Skript prueft es).
 #
 # Paketnamen beginnen mit dem Praefix, auf den der Code wartet (ColdCaseAssets.WhenReady): "hats_", "glacier_",
-# "krampusmarket_", "polarwinter_", "wmanor_", "pets_", "cookies_". Karten sind in Kartenbild und Minispielbilder geteilt:
+# "krampusmarket_", "polarwinter_", "wmanor_", "pets_", "cookies_", "extras_". Karten sind in Kartenbild und Minispielbilder geteilt:
 # aendert sich nur ein Minispiel, laedt der Client nur dieses Paket neu.
 
 import fnmatch
@@ -47,6 +47,7 @@ FOLDERS = {
     "wmanor": ("wmanor.", MAP_KEEP),
     "pets": ("pets.", []),
     "cookies": ("cookies.", ["cookie_menu_icon.png"]),
+    "extras": ("extras.", []),
 }
 
 
@@ -58,6 +59,8 @@ def pack_of(folder, name):
         return "pets_winter"
     if folder == "cookies":
         return "cookies_art"
+    if folder == "extras":
+        return "extras_art"                                     # Winter-Extras (Mistelzweig, Baum, Schneemann ...), WinterArt.cs
     if folder == "wmanor":
         if name.startswith("summon_"): return "wmanor_summon"
         if name.startswith("task_"): return "wmanor_tasks"

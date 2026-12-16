@@ -472,12 +472,30 @@ namespace UnknownsColdCase {
         }
 
         // ---------------------------------------------------------------- picture (drawn per patch, in its own size)
+        private const float ArtAlpha = 0.6f;
+        private static Color32[] artPx;
+        private static int artW, artH;
+        private static bool artTried;
+
+        /// <summary>Pixels of the drawn puddle, read once; null while the picture package is not there.</summary>
+        private static Color32[] Art(out int w, out int h) {
+            if (artPx == null && !artTried) {
+                artPx = WinterArt.Pixels("black_ice.png", out artW, out artH);
+                artTried = artPx != null || WinterArt.Ready;
+            }
+            w = artW; h = artH;
+            return artPx;
+        }
+
         private static Sprite Sheet(Patch q) {
             int w = Mathf.CeilToInt(2.1f * q.Rx * Ppu), h = Mathf.CeilToInt(2.1f * q.Ry * Ppu);
             var c = new WinterCanvas((w - 0.5f) / Ppu, (h - 0.5f) / Ppu, Ppu, w * 0.5f / Ppu, h * 0.5f / Ppu);
             float rx = q.Rx, ry = q.Ry;
-            // the shapes are those of a round patch, stretched to this one
-            void Fill(Func<float, float, float> sdf, Color color, float soft) => c.Fill((x, y) => sdf(x / rx, y / ry), color, soft);
+            // the drawn puddle (extras_art), stretched to this patch and thin enough that the floor shows through
+            var art = Art(out int aw, out int ah);
+            if (art != null) c.Blit(art, aw, ah, ArtAlpha);
+            // the shapes are those of a round patch, stretched to this one (only without the picture)
+            void Fill(Func<float, float, float> sdf, Color color, float soft) { if (art == null) c.Fill((x, y) => sdf(x / rx, y / ry), color, soft); }
             // the sheen: pale blue, thicker towards the middle, with a frosty rim
             Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 1f), new Color(0.70f, 0.86f, 1f, 0.42f), 0.12f);
             Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.72f), new Color(0.80f, 0.92f, 1f, 0.22f), 0.3f);

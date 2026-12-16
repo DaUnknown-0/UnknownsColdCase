@@ -50,6 +50,7 @@ namespace UnknownsColdCase {
         private static readonly HashSet<byte> wantSnowman = new(), wantIce = new();
         private static float nextPuff, iceWarned;
         private static Sprite iceSprite;
+        private static bool iceDrawn;
 
         internal static bool AnySlow => slowUntil.Count > 0;
         internal static int DiagDisguised => snowmen.Count;
@@ -300,7 +301,10 @@ namespace UnknownsColdCase {
             }
         }
 
-        private static Sprite IceSprite() {
+        // The drawn block (extras_art, 277 x 308 px, see-through faces so the frozen player stays visible), foot on the origin.
+        private static Sprite IceSprite() => WinterArt.Or(ref iceSprite, ref iceDrawn, "ice_block.png", 1.04f, 0.5f, 0.03f, IcePainted);
+
+        private static Sprite IcePainted() {
             if (iceSprite != null) return iceSprite;
             var c = new WinterCanvas(1.1f, 1.4f, 200f, 0.55f, 0.06f);
             float Block(float x, float y) => WinterCanvas.Box(x, y, 0f, 0.62f, 0.44f, 0.6f, 0.12f);
