@@ -354,7 +354,7 @@ namespace UnknownsColdCase {
             var button = Instantiate(template, null);
             // One rung per updater of this project family (audit 04.10.: Atlas sat exactly on Nightfall,
             // Nightfall almost on UTS): TOR 0.124, Chance 0.21, Host Fix 0.30, UTS 0.39, UC 0.48,
-            // Nightfall 0.57, Atlas 0.66, Halloween 0.75, Cold Case 0.84.
+            // Nightfall 0.57, Atlas 0.66, Cold Case 0.84 (0.75 is taken).
             button.GetComponent<AspectPosition>().anchorPoint = new Vector2(0.458f, 0.84f);
 
             PassiveButton passiveButton = button.GetComponent<PassiveButton>();
@@ -403,7 +403,7 @@ namespace UnknownsColdCase {
             popUp.gameObject.SetActive(true);
 
             Announcement nightfallAnnouncement = new() {
-                Id = "coldCaseAnnouncement",        // own id and number (Halloween has 6976)
+                Id = "coldCaseAnnouncement",        // own id and number (6976 is taken)
                 Language = 0,
                 Number = 6977,
                 Title = title == "" ? "Unknown's Cold Case Update" : title,

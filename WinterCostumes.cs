@@ -8,9 +8,8 @@
  *   - optional accent masks tinted in the wearer's colour (hw_<key>_acc_N),
  *   - a frame-by-frame kill cutscene per costume in the vanilla kill-overlay slot (none drawn yet, the playback is ready).
  *
- * A copy of Unknown's Halloween's costume engine (HalloweenCostumes.cs as of 2026-11-05), because Cold Case is standalone
- * (user 2026-11-05). Left out: the Xenomorph lock, the live spider legs, the Masquerade, the corpse costume, the map
- * scenes. The hats go through UC's registration path (UCHats' private ResolveHatsDirectory / Register / SetBounceNode by
+ * Cold Case's own costume engine (as of 2026-11-05; Cold Case is standalone, user 2026-11-05). Not part of it: costume
+ * locks, live extra legs, masquerades, corpse costumes and map scenes. The hats go through UC's registration path (UCHats' private ResolveHatsDirectory / Register / SetBounceNode by
  * reflection); their files in TheOtherHats are called UC_CC_<key>*.png. Setup runs from a HarmonyPrepare of the kill
  * hook, which this plugin's PatchAll calls during Load().
  *
@@ -515,7 +514,7 @@ namespace UnknownsColdCase {
 
         // Same calibration as UCHats.LoadHatSprite / TOR's CreateHatSprite: pivot (0.53, 0.575) and
         // pixelsPerUnit = texture.width * 0.375, DXT5 without a CPU copy (the hat-memory diet).
-        // 2026-10-26: frames may be WIDER than the 450x562 hat canvas (Xenomorph tail, Thing tentacles at real crewmate
+        // 2026-10-26: frames may be WIDER than the 450x562 hat canvas (tails or tentacles at real crewmate
         // size): the scale then comes from the height (base width = height * 450/562) and the extra width is padding
         // on both sides, so a 450x562 frame behaves exactly as before.
         private static Sprite LoadHatSprite(string logicalName) => LoadHatSprite(logicalName, true);
@@ -1283,7 +1282,7 @@ namespace UnknownsColdCase {
                         ok = ImageConversion.LoadImage(tex, pic.Png, true);
                     }
                     if (!ok) { UnityEngine.Object.Destroy(tex); continue; }
-                    // Cropped frames (tmp/halloween_hats_v2/killcrop.py) carry their place on the stage; the
+                    // Cropped frames (made by a crop script) carry their place on the stage; the
                     // pivot puts the stage centre where the full frame's centre was, so nothing moves.
                     int stageW = tex.width;
                     var pivot = new Vector2(0.5f, 0.5f);
@@ -1337,7 +1336,7 @@ namespace UnknownsColdCase {
             return false;
         }
 
-        // playback statistics of the running scene (logged with UC_HALLOWEEN_DIAG, 2026-10-26)
+        // playback statistics of the running scene (logged with UC_COLDCASE_DIAG, 2026-10-26)
         private static int statShown, statSkipped;
         private static float statSlowest;
 
@@ -1360,7 +1359,7 @@ namespace UnknownsColdCase {
             for (int i = 0; i < Layers.Length; i++) layerSr[i] = null;
         }
 
-        // ==================== self test (only with the environment variable UC_HALLOWEEN_DIAG=1) ====================
+        // ==================== self test (only with the environment variable UC_COLDCASE_DIAG=1) ====================
         //
         // Starts a freeplay round on its own, puts each costume on the local player, photographs
         // standing / walking / every kill scene into <game>\UCShots\coldcase\ and, once, the bare
@@ -1374,7 +1373,7 @@ namespace UnknownsColdCase {
         private static readonly string DiagMode = Environment.GetEnvironmentVariable("UC_COLDCASE_DIAG") ?? "";
         private static readonly bool DiagOn = DiagMode == "1" || DiagMode == "map" || DiagMode.StartsWith("costumes:", StringComparison.Ordinal)
                                              || DiagMode.StartsWith("walk:", StringComparison.Ordinal)
-                                             || DiagMode.StartsWith("extras", StringComparison.Ordinal);   // steps in WinterExtrasDiag
+                                             || DiagMode.StartsWith("extras", StringComparison.Ordinal) && DiagMode != "extrasduo";   // steps in WinterExtrasDiag
         private static bool diagHideHat;
         private static string diagRectTag;
         private static float diagWalk;

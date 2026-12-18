@@ -11,9 +11,8 @@
  *     Hollowmere and the Polaris Express winter edition.
  *
  * Started on 2026-11-05 as a COMPLETELY standalone mod (user): the costume engine, asset store, updater and handshake
- * are copies of Unknown's Halloween's, nothing here references Halloween and Halloween knows nothing of this mod. Like
- * Halloween it runs on UC's infrastructure (RPC channel 230, option tabs, tick/reset hooks), hence the hard dependency
- * on Unknown's Collection, which in turn never mentions this mod.
+ * are its own and reference no other add-on. It runs on UC's infrastructure (RPC channel 230, option tabs, tick/reset
+ * hooks), hence the hard dependency on Unknown's Collection, which in turn never mentions this mod.
  *
  * Family plumbing like the other mods: Mod Manager registration (AppDomain, with "DeletePaths" for the red delete
  * button), self-updater (ColdCaseUpdater), version line in the shared "Unknown's Collective" readout. The version is
@@ -38,14 +37,14 @@ public class ColdCasePlugin : BasePlugin
 {
     public const string PluginGuid = "com.daunknown.unknownscoldcase";
     public const string PluginName = "Unknown's Cold Case";
-    public const string PluginVersion = "0.1.0.8";
+    public const string PluginVersion = "1.0.0";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
     internal const string AtlasGuid = "com.daunknown0.atlas";
     internal static readonly Color Ice = new Color(0.55f, 0.85f, 1f);
 
     public static ManualLogSource Logger { get; private set; }
     public static ConfigEntry<bool> CfgEnabled;
-    // Same meaning as Halloween's switch: damps the red band flash of the kill scenes. Local, no lobby effect.
+    // Damps the red band flash of the kill scenes. Local, no lobby effect.
     public static ConfigEntry<bool> ReduceFlashes;
     internal static bool Calm => ReduceFlashes != null && ReduceFlashes.Value;
 

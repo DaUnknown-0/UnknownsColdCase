@@ -42,11 +42,12 @@ namespace UnknownsColdCase {
                 KrampusHunt = CustomOption.Create(2238, g, "Seconds The Krampus Hunts", 40f, 20f, 90f, 5f, KrampusEvent);
                 WinterMistletoe.CreateOptions();       // options 2240-2241, subs 33-34
                 WinterSnowVents.CreateOptions();       // options 2242-2244, subs 35-36
+                // before the summoning circle: its option opens the block "Hollowmere Winter", and these two act on every map
+                WinterBlackIce.CreateOptions();        // options 2253-2254, sub 39
+                WinterBlizzard.CreateOptions();        // options 2250-2252, subs 37-38
                 WinterSnowballs.Boot();
                 WinterKrampus.Boot();
                 WinterSummonSetup.CreateOptions();
-                WinterBlackIce.CreateOptions();        // options 2253-2254, sub 39
-                WinterBlizzard.CreateOptions();        // options 2250-2252, subs 37-38
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(Footprints, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(NicholasBoots, false));
                 ColdCaseHandshake.GameplayFeatures.Add(() => On(KrampusEvent, false));
@@ -95,6 +96,7 @@ namespace UnknownsColdCase {
                 try { WinterBlackIce.Tick(dt); } catch (Exception e) { LogOnce("WinterBlackIce", e); }
                 try { WinterBlizzard.Tick(dt); } catch (Exception e) { LogOnce("blizzard", e); }
                 try { WinterExtrasDiag.Tick(); } catch (Exception e) { LogOnce("diag", e); }
+                try { WinterExtrasDuo.Tick(); } catch (Exception e) { LogOnce("duo", e); }
             }
         }
 

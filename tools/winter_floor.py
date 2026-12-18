@@ -20,7 +20,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-import winter_mats as M          # setzt die Pfade zu den Halloween- und Atlas-Werkzeugen
+import winter_mats as M          # setzt die Pfade zu den Zeichenwerkzeugen der Nachbar-Repos
 import winter_art as WA
 import graveyard_floor as GF
 import handdraw as HD

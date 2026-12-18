@@ -1,7 +1,7 @@
 // Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
 // Licensed under GPL-3.0-or-later. See LICENSE for details.
 //
-// AUTOMATISCH KOPIERT von tools/winter_manor.py aus Unknown's Halloween (Villa/VillaLarge.g.cs) - NICHT VON HAND AENDERN.
+// AUTOMATISCH KOPIERT von tools/winter_manor.py (grosse Manor-Variante) - NICHT VON HAND AENDERN.
 // Hollowmere Manor, Variante large: Geometrie, Raeume, Kacheln, Objekte, Plaetze der Skeld-Mechanik (Weltmeter).
 
 using System.Collections.Generic;

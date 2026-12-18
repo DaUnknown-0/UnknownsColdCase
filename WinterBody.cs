@@ -5,8 +5,7 @@
  * WinterBody - whole-figure costumes (Snowman, Yeti: the image IS the figure). The crewmate's body, skin and visor
  * cosmetic are hidden while such a hat is worn; the hat keeps its own front layer, which the costume code animates.
  * The ladder keeps them hidden too (the climb image is the whole figure); dead, vent, moving platform and other body
- * types get the crewmate back. The body-only part of Unknown's Halloween's HalloweenCorpse, copied (Cold Case is
- * standalone).
+ * types get the crewmate back. Cold Case keeps its own copy of this body-only logic (it is standalone).
  */
 
 using System.Collections.Generic;

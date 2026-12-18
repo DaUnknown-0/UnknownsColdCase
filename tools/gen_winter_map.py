@@ -13,7 +13,7 @@
 #   --minimap-only                                  nur Minimap-Bild und mapLabels in map.json neu (Raumnamen weichen den
 #                                                   Vent-Symbolen aus, die TOR auf die Karte zeichnet)
 #
-# Kopie von Unknown's Halloweens gen_graveyard.py (Stand 05.11.2026), erweitert um Polygon-, Kreis- und Ringflaechen,
+# Kopie eines aelteren Kartengenerators (Stand 05.11.2026), erweitert um Polygon-, Kreis- und Ringflaechen,
 # Wege mit eigener Breite und Felsen (nur Optik). Grafik (seit 06.11. "komplettes Design"): winter_floor.py (Boden, Waende,
 # Licht), winter_art.py (Objekte und Konsolen aus den GPT-Boegen), winter_mats.py (Materialien). Eine Karte ohne L.ART bleibt
 # Graybox (Boden mit Raumnamen, graue Bloecke, Konsolen der Skeld).

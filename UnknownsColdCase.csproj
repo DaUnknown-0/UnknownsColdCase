@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net6.0</TargetFramework>
-        <Version>0.1.0.8</Version>
+        <Version>1.0.0</Version>
         <Description>Unknown's Cold Case - winter add-on for Unknown's Collection: winter costume hats with idle/walk animation and winter maps for Unknown's Atlas. Built for AU 2024.11.26 / BepInEx 6.0.0-be.697 / Reactor 2.3.1.</Description>
         <Authors>DaUnknown-0</Authors>
         <LangVersion>latest</LangVersion>
@@ -14,7 +14,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- Same stack as UnknownsCollection and UnknownsHalloween (the proven combination for this game install). -->
+        <!-- Same stack as UnknownsCollection (the proven combination for this game install). -->
         <PackageReference Include="AmongUs.GameLibs.Steam" Version="2024.10.29" />
         <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="2.1.0-rc.1" />
         <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.697" />
