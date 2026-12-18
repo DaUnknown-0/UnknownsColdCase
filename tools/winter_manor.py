@@ -65,8 +65,8 @@ COLLISION_FIXES = [
 COLLISION_ADD = [
     (19.16, -14.90, 19.34, -14.65),     # W-1: Pfahl der Vogelscheuche (ihre Grundflaeche ist in WinterManor.cs aus)
     (20.45, -14.90, 20.65, -14.65),     # W-1: Glockenpfosten daneben
-    (-9.60, 7.50, -8.54, 7.85),         # W-3: westlicher Waeschestaender (Laundry)
-    (-7.46, 7.50, -6.40, 7.85),         # W-3: oestlicher Waeschestaender; unter dem mittleren bleiben 1,08 m Durchgang
+    # W-3 (Waeschestaender in der Laundry) am 18.12. wieder entfernt: Wunsch des Users "einfach colission raus", die Leine
+    # steht vor dem Suedeingang des Raums und soll wie im Hollowmere-Original durchlaessig sein.
 ]
 
 # Vents, die im Winter anders stehen (Kollisionspruefung 16.12.: unter Bildern aus dem Nachbarraum verdeckt). Weltmeter.
