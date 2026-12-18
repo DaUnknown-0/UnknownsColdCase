@@ -7,7 +7,7 @@
 //   - Atemwoelkchen: jeder lebende Spieler im Freien atmet etwa alle 1,6 Sekunden eine kleine Wolke aus (in Blickrichtung).
 //   - Kaelte-Sabotage ("Cold Snap" = O2 der Skeld): solange sie laeuft, zieht vom Bildschirmrand ein Frostrand herein.
 //   - Aufgaben ohne Konsole: die Kartendaten sind die grosse Hollowmere-Fassung ohne AlignEngine-Konsolen;
-//     "Align Engine Output" fliegt vor der Task-Vergabe aus den Listen (wie TrimTasks in Halloween). "Clear Asteroids"
+//     "Align Engine Output" fliegt vor der Task-Vergabe aus den Listen (wie ein TrimTasks). "Clear Asteroids"
 //     ("Shoo the Crows") hat seit 11.12. eine eigene Konsole im Brunnenhof (WinterManorTasksD) und bleibt.
 // Bilder sind zur Laufzeit gezeichnet (weiche Scheiben, Frostrand), Layer 11 fuer die Welt, Kamera-Kind fuer den Rand.
 

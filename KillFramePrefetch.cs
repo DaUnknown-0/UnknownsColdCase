@@ -2,8 +2,8 @@
 // Licensed under GPL-3.0-or-later. See LICENSE for details.
 
 /*
- * KillFramePrefetch - reads and decodes the frames of a kill cutscene on a background thread (User 2026-10-26: Thing and
- * Xenomorph "sehr laggy" in the game, smooth as a GIF).
+ * KillFramePrefetch - reads and decodes the frames of a kill cutscene on a background thread (User 2026-10-26: large
+ * costume scenes were "sehr laggy" in the game, smooth as a GIF).
  *
  * The cutscene used to read and decode up to five PNG layers on the main thread at every frame change (ImageConversion).
  * On a busy client that took longer than a game frame, and the clock-driven playback skipped pictures. Now a worker thread

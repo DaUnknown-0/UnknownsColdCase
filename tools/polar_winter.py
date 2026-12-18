@@ -423,8 +423,11 @@ def main():
     data["consoleFootprints"]["Cafeteria/GarbageConsole/2"] = [round(-8.92 - gx, 3), round(4.12 - gy, 3), round(-8.48 - gx, 3), round(4.45 - gy, 3)]
     keep_foreign.restore(foreign, data)
     (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    brand("button_train.png", f"button_{KEY}.png", "CHRISTMAS EVE")
-    brand("icon_train.png", f"icon_{KEY}.png", None)
+    # Knopf und Symbol zeichnet seit 18.12. polar_brand.py (Kranz, Lichterkette, eigene Zeile); brand() oben bleibt nur
+    # als Rueckfall stehen
+    import polar_brand
+    polar_brand.button().save(OUT / f"button_{KEY}.png", optimize=True)
+    polar_brand.icon().save(OUT / f"icon_{KEY}.png", optimize=True)
     for f in ("button_train.png", "icon_train.png"):
         (OUT / f).unlink(missing_ok=True)
     total = sum(f.stat().st_size for f in OUT.iterdir())

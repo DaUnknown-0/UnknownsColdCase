@@ -3,7 +3,7 @@
 #
 # winter_mats.py - Materialkacheln und Wandstirnseiten der Winterkarten (Glacier Lodge bei Tag, Krampus Market bei Nacht).
 #
-# Baut auf den Zeichenhilfen der Halloween-Karten auf (UnknownsHalloween/tools: villa_floor.Sheet mit Supersampling und
+# Baut auf den Zeichenhilfen der Manor-Karten im Nachbar-Repo auf (tools: villa_floor.Sheet mit Supersampling und
 # nahtlosem Kachelmodus, graveyard_mats-Kacheln fuer Dielen/Kopfstein/Fliesen, Atlas handdraw.py). Alle Kacheln sind nahtlos
 # (TILE_M x TILE_M m), Bildkoordinaten u rechts / v unten in Metern. "night=True" toent fuer Krampus Market ab (kuehles Blau,
 # warme Toene nur dort, wo Licht ist).

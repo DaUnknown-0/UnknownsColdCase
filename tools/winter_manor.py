@@ -3,7 +3,7 @@
 #
 # winter_manor.py - Hollowmere Manor im Winter (User 05.11.: "Hollowmere für Winter vorbereiten", eigene Kopie in Cold Case).
 #
-# Nimmt die fertige grosse Variante aus Unknown's Halloween (Villa/VillaLarge.g.cs + Resources/villa) und schreibt eine eigene,
+# Nimmt die fertige grosse Manor-Variante aus dem Nachbar-Repo (Villa/VillaLarge.g.cs + Resources/villa) und schreibt eine eigene,
 # eingeschneite Fassung nach Cold Case:
 #   - WinterManor/WinterManorData.g.cs  (Kopie der Kartendaten, eigener Namensraum)
 #   - Resources/wmanor/                 (Bodenkacheln mit Schnee draussen, Objekt-Atlanten mit Schneekappen auf den Dingen im
@@ -304,7 +304,7 @@ def brand():
 # ------------------------------------------------------------------ Ablauf
 
 def floor_only():
-    """Nur die Bodenkacheln neu verschneien (Vorlagen aus Unknown's Halloween, Lage aus den vorhandenen Winterdaten).
+    """Nur die Bodenkacheln neu verschneien (Vorlagen aus dem Nachbar-Repo, Lage aus den vorhandenen Winterdaten).
     Objekte, Konsolen, Aufgabenbilder und Kartendaten bleiben unberuehrt."""
     text = OUT_CS.read_text(encoding="utf-8")
     ppm, _pppm, tiles, _props = parse(text)
@@ -374,7 +374,7 @@ def main(argv):
     # Kartendaten
     cs = text.replace("// Unknown's Halloween - Copyright", "// Unknown's Cold Case - Copyright")
     cs = cs.replace("// AUTOMATISCH ERZEUGT von tools/gen_villa.py aus tools/villa_layout.py - NICHT VON HAND AENDERN.",
-                    "// AUTOMATISCH KOPIERT von tools/winter_manor.py aus Unknown's Halloween (Villa/VillaLarge.g.cs) - NICHT VON HAND AENDERN.")
+                    "// AUTOMATISCH KOPIERT von tools/winter_manor.py (grosse Manor-Variante) - NICHT VON HAND AENDERN.")
     cs = cs.replace("namespace UnknownsHalloween;", "namespace UnknownsColdCase;")
     cs = cs.replace("internal static class VillaLarge", "internal static class WinterManorData")
     cs = fix_collision(cs)

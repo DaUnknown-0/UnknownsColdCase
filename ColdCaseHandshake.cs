@@ -3,7 +3,7 @@
 // Based on The Other Roles (https://github.com/TheOtherRolesAU/TheOtherRoles), GPL-3.0.
 
 /*
- * Who has Unknown's Cold Case (copy of Unknown's Halloween's handshake, 2026-11-06).
+ * Who has Unknown's Cold Case (2026-11-06).
  *
  *  - Every client says hello to everyone: its Cold Case version (four parts) and whether its costume hats are
  *    registered (WinterCostumes.HatsRegistered). Sent once a local player exists, again whenever somebody joins.
@@ -195,7 +195,7 @@ namespace UnknownsColdCase {
             private static List<string> blockers = new();
             private static bool lastPacks;
 
-            [HarmonyPriority(Priority.Low - 2)]           // after UC's and Halloween's warnings in the same text
+            [HarmonyPriority(Priority.Low - 2)]           // after the warnings of other mods in the same text
             public static void Postfix(GameStartManager __instance) {
                 try {
                     if (PlayerControl.LocalPlayer != null && (!sent || lastPacks != WinterCostumes.HatsRegistered)) {

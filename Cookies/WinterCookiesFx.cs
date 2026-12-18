@@ -807,7 +807,10 @@ namespace UnknownsColdCase {
             float t = Time.time - hintAt;
             var uiCam = UiCam();
             if (t > HintLife || uiCam == null || WinterCookies.InMeeting()) { hintText.gameObject.SetActive(false); return; }
-            var at = uiCam.ViewportToWorldPoint(new Vector3(0.5f, 0.64f, 10f));
+            // with a minigame open the hint moves to the top edge instead of lying across the minigame
+            bool minigame = false;
+            try { minigame = Minigame.Instance != null; } catch { }
+            var at = uiCam.ViewportToWorldPoint(new Vector3(0.5f, minigame ? 0.945f : 0.64f, 10f));
             hintText.transform.position = new Vector3(at.x, at.y + 0.08f * Mathf.Clamp01(t / 0.3f), -62f);
             hintText.transform.localScale = Vector3.one * 0.62f;
             hintText.alpha = Mathf.Clamp01(t / 0.15f) * (1f - Mathf.Clamp01((t - (HintLife - 0.6f)) / 0.6f));

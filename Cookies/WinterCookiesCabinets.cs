@@ -4,7 +4,7 @@
 /*
  * Christmas Cookies on the own maps (2026-10-20): the cookies hide in cabinets instead of lying on the floor.
  *
- *  - Own maps = the Atlas maps museum, wald, park, train and the Halloween maps villa, graveyard. Which one stands
+ *  - Own maps = the Atlas maps museum, wald, park, train and the maps villa, graveyard of other add-ons. Which one stands
  *    is read from the AppDomain entry "UnknownsAtlas.ActiveMap" (set by Atlas once the map is built, null on the
  *    original maps), so this file needs no Atlas types. The map key is also the cabinet style.
  *  - The host places the cabinets once per round at the first spawn (twice as many as cookies), against the walls
@@ -92,7 +92,7 @@ namespace UnknownsColdCase {
             } catch { return false; }
         }
 
-        // interactive furniture of the Halloween maps (secret passages, grandfather clock, candelabras): no cabinet in front
+        // interactive furniture of the manor and graveyard maps (secret passages, grandfather clock, candelabras): no cabinet in front
         private static readonly string[] UsableKinds = { "wandteppich", "drehregal", "speiseaufzug", "tunneleingang", "standuhr", "kandelaber" };
         private static List<Vector2> UsableProps() {
             var l = new List<Vector2>();

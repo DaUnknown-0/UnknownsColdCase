@@ -1,11 +1,11 @@
 // Unknown's Cold Case - Copyright (C) 2026 DaUnknown-0
 // Licensed under GPL-3.0-or-later. See LICENSE for details.
 //
-// WinterManor - Hollowmere Manor im Winter (User 05.11.: "Hollowmere für Winter vorbereiten", eigene Kopie in Cold Case, nicht von
-// Unknown's Halloween abhaengig). Grundriss, Raeume, Konsolen und Minispiele sind die der grossen Hollowmere-Variante
+// WinterManor - Hollowmere Manor im Winter (User 05.11.: "Hollowmere für Winter vorbereiten", eigene Kopie in Cold Case, von keinem
+// anderen Add-on abhaengig). Grundriss, Raeume, Konsolen und Minispiele sind die der grossen Hollowmere-Variante
 // (WinterManorData.g.cs, kopiert von tools/winter_manor.py); Boden und Dinge im Freien sind eingeschneit (Resources/wmanor).
 // Welt-Mechanik: WinterManorWorld (Schneefall draussen, Atemwoelkchen, Frostrand bei der Kaelte-Sabotage).
-// Die Halloween-Mechaniken (Engel, Beschwoerung, Geheimgaenge, Dixi ...) gehoeren nicht dazu.
+// Die Mechaniken der Herbstfassung (Engel, Beschwoerung, Geheimgaenge, Dixi ...) gehoeren nicht dazu.
 // Weihnachtsdeko: WinterManorXmas.g.cs (tools/winter_xmas.py, nach winter_manor.py laufen lassen), Muetzen: WinterManorHats.g.cs
 // (tools/winter_hats.py, danach). Vorspann: WinterManorIntro.
 
