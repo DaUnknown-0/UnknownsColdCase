@@ -70,7 +70,7 @@ internal static class WinterMaps
         var probe = AtlasMapFile.Read(json, asm, ns);            // fails loud here, not at the first round
         bool ok = AtlasMaps.Register(key, label, () => Make(key, json, asm, ns), asm, ns,
             button: $"button_{key}.png", icon: $"icon_{key}.png", contentVersion: ColdCasePlugin.PluginVersion);
-        if (ok) WinterMapIntro.Register(key);
+        if (ok) { WinterMapIntro.Register(key); ColdCaseLive.Source(key); }
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Maps] {probe.DisplayName} {(ok ? "registered with" : "NOT registered with")} Unknown's Atlas " +
                                       $"({probe.Rooms?.Length ?? 0} rooms, {probe.Consoles?.Count ?? 0} consoles)");
     }

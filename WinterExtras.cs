@@ -22,7 +22,7 @@ using UnityEngine;
 
 namespace UnknownsColdCase {
     internal static class WinterExtras {
-        public static CustomOption SnowmanBodies, SnowmanDelay, Footprints, FootprintTime, LobbySnowballs, NicholasBoots, KrampusEvent, KrampusEarliest, KrampusHunt;
+        public static CustomOption SnowmanBodies, SnowmanDelay, Footprints, FootprintTime, LobbySnowballs, SnowballSounds, NicholasBoots, KrampusEvent, KrampusEarliest, KrampusHunt;
 
         private static bool created;
         internal static void CreateOptions() {
@@ -35,6 +35,8 @@ namespace UnknownsColdCase {
                 Footprints = CustomOption.Create(2232, g, "Footprints In The Snow", false);
                 FootprintTime = CustomOption.Create(2233, g, "Seconds A Footprint Stays", 5f, 2f, 12f, 1f, Footprints);
                 LobbySnowballs = CustomOption.Create(2234, g, "Lobby Snowball Fight", true);
+                // Feedback 18.12. (Lobby-Clip): ein Wurfgeraeusch und ein "Aua" beim Treffer; gilt auch fuer die Schneebaelle der Plaetzchen
+                SnowballSounds = CustomOption.Create(2239, g, "Snowball Sounds", true);
                 WinterTree.CreateOptions();            // option 2245
                 NicholasBoots = CustomOption.Create(2235, g, "St. Nicholas Boots (First Round)", false);
                 KrampusEvent = CustomOption.Create(2236, g, "Krampus Event", false);
