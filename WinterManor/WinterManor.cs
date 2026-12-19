@@ -32,7 +32,7 @@ internal static class WinterManor
         bool ok = AtlasMaps.Register(Key, "Hollowmere Winter", Make, ColdCaseAssets.ResourceAssembly, Ns,
             button: "button_wmanor.png", icon: "icon_wmanor.png", contentVersion: ColdCasePlugin.PluginVersion);
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] {DisplayName} {(ok ? "registered with" : "NOT registered with")} Unknown's Atlas");
-        if (ok) WinterManorIntro.Register();
+        if (ok) { WinterManorIntro.Register(); ColdCaseLive.Source(Key); }
     }
 
     // wie Hollowmere: Aufgaben aus Airship am selben Platz (Reihenfolge nie umstellen, jeder Eintrag reserviert einen Task-Index)

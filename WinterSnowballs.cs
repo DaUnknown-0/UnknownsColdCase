@@ -14,6 +14,10 @@
  *   - A hit bursts into snow and leaves a small lump of snow on the crewmate for a few seconds. The body colours stay
  *     as they are (user 2026-12-09: no more colouring, only a small part).
  *
+ * Sounds (feedback 18.12.2026, host option 2239 "Snowball Sounds", on by default): a throw sound when a ball leaves the
+ * hand and a random "ouch" when it hits a crewmate, quieter with distance from your own crewmate. Recorded voices from
+ * the lobby clip, packed as WAV in extras_art.hwp (asset repo), loaded once the package is ready.
+ *
  * Receivers limit what one sender may have in the air, so a modified client cannot flood the lobby with sprites.
  *
  * Inside a round the same snowballs serve two effects of the Christmas Cookies (Cookies/WinterCookiesWinter.cs):
@@ -164,6 +168,7 @@ namespace UnknownsColdCase {
             ball.Pic = Spr(ball.Root, Art.Ball(), Color.white, out _).transform;
             balls.Add(ball);
             Thrown++;
+            Sfx.Throw(from);
             Place(ball);
         }
 
@@ -207,7 +212,7 @@ namespace UnknownsColdCase {
                 if (hit != null || k >= 1f) {
                     Vector2 at = hit != null ? (Vector2)hit.transform.position + new Vector2(0f, 0.1f) : b.To + new Vector2(0f, -0.25f);
                     Burst(at, hit != null);
-                    if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; if (roundNow) CookieWinter.OnBallHit(hit); }
+                    if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; Sfx.Ouch(at); if (roundNow) CookieWinter.OnBallHit(hit); }
                     if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
                     balls.RemoveAt(i);
                     continue;
@@ -243,6 +248,7 @@ namespace UnknownsColdCase {
                     if (!gone) {
                         Burst((Vector2)p.transform.position + new Vector2(0f, 0.1f), true);
                         Stick(d.Target, d.White, true); Hits++;
+                        Sfx.Ouch((Vector2)p.transform.position);
                     }
                     if (d.Root != null) UnityEngine.Object.Destroy(d.Root.gameObject);
                     drops.RemoveAt(i);
@@ -340,6 +346,97 @@ namespace UnknownsColdCase {
                 } catch (Exception e) { WinterExtras.LogOnce("snow lump", e); }
             }
             foreach (byte id in done) { if (white[id].T != null) UnityEngine.Object.Destroy(white[id].T.gameObject); white.Remove(id); }
+        }
+
+        /// <summary>Throw and hit sounds (WAV from extras_art.hwp, loaded once).</summary>
+        private static class Sfx {
+            private const string Res = "UnknownsColdCase.Resources.extras.";
+            private const float Hearing = 9f;
+            private static AudioClip throwClip;
+            private static AudioClip[] ouchClips;
+            private static bool loaded, failed;
+            private static int lastOuch = -1;
+
+            private static bool On {
+                get {
+                    try { return WinterExtras.SnowballSounds == null || WinterExtras.SnowballSounds.getBool(); }
+                    catch { return true; }
+                }
+            }
+
+            internal static void Throw(Vector2 at) { if (Load()) Play(throwClip, at, 0.55f); }
+
+            internal static void Ouch(Vector2 at) {
+                if (!Load() || ouchClips.Length == 0) return;
+                int i = UnityEngine.Random.Range(0, ouchClips.Length);
+                if (i == lastOuch && ouchClips.Length > 1) i = (i + 1) % ouchClips.Length;
+                lastOuch = i;
+                Play(ouchClips[i], at, 0.8f);
+            }
+
+            private static void Play(AudioClip clip, Vector2 at, float vol) {
+                try {
+                    if (clip == null || !On) return;
+                    var lp = PlayerControl.LocalPlayer;
+                    float dist = lp != null ? Vector2.Distance(lp.transform.position, at) : 0f;
+                    float k = Mathf.Clamp01(1f - dist / Hearing);
+                    if (k <= 0.02f) return;
+                    float pan = lp != null ? Mathf.Clamp((at.x - lp.transform.position.x) / Hearing, -0.6f, 0.6f) : 0f;
+                    CookieFx.Play(clip, vol * k, pan);
+                } catch { }
+            }
+
+            private static bool Load() {
+                if (loaded) return throwClip != null;
+                if (failed || !ColdCaseAssets.Ready("extras_")) return false;
+                try {
+                    throwClip = Wav("coldcase_snowball_throw", ColdCaseAssets.Read(Res + "snowball_throw.wav"));
+                    var list = new List<AudioClip>();
+                    for (int i = 1; i <= 3; i++) {
+                        var c = Wav("coldcase_snowball_ouch_" + i, ColdCaseAssets.Read(Res + $"snowball_ouch_{i}.wav"));
+                        if (c != null) list.Add(c);
+                    }
+                    ouchClips = list.ToArray();
+                    loaded = true;
+                    ColdCasePlugin.Logger.LogInfo($"[ColdCase/Snowballs] sounds ready (throw {(throwClip != null ? "ok" : "missing")}, {ouchClips.Length} ouch)");
+                } catch (Exception e) {
+                    failed = true;
+                    ColdCasePlugin.Logger.LogWarning($"[ColdCase/Snowballs] sounds not loaded: {e.Message}");
+                }
+                return throwClip != null;
+            }
+
+            /// <summary>PCM 16 bit WAV (mono or stereo, mixed down) into a clip.</summary>
+            private static AudioClip Wav(string name, byte[] d) {
+                if (d == null || d.Length < 44 || d[0] != 'R' || d[8] != 'W') return null;
+                int channels = 1, rate = 22050, bits = 16, pos = 12;
+                while (pos + 8 <= d.Length) {
+                    string id = System.Text.Encoding.ASCII.GetString(d, pos, 4);
+                    int len = BitConverter.ToInt32(d, pos + 4);
+                    int body = pos + 8;
+                    if (id == "fmt ") {
+                        channels = BitConverter.ToInt16(d, body + 2);
+                        rate = BitConverter.ToInt32(d, body + 4);
+                        bits = BitConverter.ToInt16(d, body + 14);
+                    } else if (id == "data") {
+                        if (bits != 16 || channels < 1) return null;
+                        len = Math.Min(len, d.Length - body);
+                        int frames = len / (2 * channels);
+                        var data = new float[frames];
+                        for (int f = 0; f < frames; f++) {
+                            float sum = 0f;
+                            for (int c = 0; c < channels; c++) sum += BitConverter.ToInt16(d, body + (f * channels + c) * 2) / 32768f;
+                            data[f] = sum / channels;
+                        }
+                        var clip = AudioClip.Create(name, frames, 1, rate, false);
+                        clip.SetData(data, 0);
+                        clip.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
+                        return clip;
+                    }
+                    pos = body + len + (len & 1);
+                }
+                return null;
+            }
         }
 
         internal static void Clear() {
