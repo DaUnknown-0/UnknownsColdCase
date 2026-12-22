@@ -106,9 +106,7 @@ namespace UnknownsColdCase
                 tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (!ImageConversion.LoadImage(tex, data, false)) { Failed.Add(file); return null; }
                 w = tex.width; h = tex.height;
-                var il = tex.GetPixels32();
-                var px = new Color32[il.Length];
-                for (int i = 0; i < px.Length; i++) px[i] = il[i];
+                Color32[] px = tex.GetPixels32();               // one block copy instead of one interop read per pixel
                 return px;
             }
             catch (Exception e)

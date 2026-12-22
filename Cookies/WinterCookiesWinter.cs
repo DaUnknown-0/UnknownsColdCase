@@ -176,38 +176,40 @@ namespace UnknownsColdCase {
             if (meeting) { ClearViews(); return; }
             if (slowUntil.Count > 0) {
                 keys.Clear(); keys.AddRange(slowUntil.Keys);
-                foreach (byte id in keys) if (Time.time >= slowUntil[id]) slowUntil.Remove(id);
+                foreach (byte id in keys) if (ColdCaseFrame.Now >= slowUntil[id]) slowUntil.Remove(id);
             }
-            var lp = PlayerControl.LocalPlayer;
-            float dt = Time.deltaTime;
+            if (WinterCookies.active.Count == 0 && snowmen.Count == 0 && ice.Count == 0) return;
+            float dt = ColdCaseFrame.Dt;
             buf.Clear();
             foreach (var kv in WinterCookies.active)
                 foreach (var a in kv.Value) if (a.Fx >= CookieEffect.SnowmanDisguise || a.Fx == CookieEffect.BrainFreeze) buf.Add(a);
             wantSnowman.Clear(); wantIce.Clear();
             foreach (var a in buf) {
-                var p = TheOtherRoles.Helpers.playerById(a.Owner);
-                if (!WinterCookies.IsAlive(p)) continue;
-                bool local = p == lp;
+                var who = ColdCaseFrame.Find(a.Owner);
+                if (!who.Alive) continue;
+                var p = who.Pc;
+                bool local = who.Me;
                 switch (a.Fx) {
                     case CookieEffect.BrainFreeze:
                         wantIce.Add(a.Owner);
                         break;
                     case CookieEffect.SnowmanDisguise: {
-                        Vector2 at = p.GetTruePosition();
-                        if (p.inVent || (at - a.Last).sqrMagnitude > 0.0009f) { a.Last = at; a.T = 0f; }
+                        Vector2 at = who.Pos;
+                        if (who.InVent || Fast.Sq(at, a.Last) > 0.0009f) { a.Last = at; a.T = 0f; }
                         else a.T += dt;
                         if (a.T >= DisguiseAfter) wantSnowman.Add(a.Owner);
                         break;
                     }
                     case CookieEffect.FrostBreath: {
-                        if (Time.time >= nextPuff) WinterSnowballs.Puff((Vector2)p.transform.position + new Vector2(p.cosmetics != null && p.cosmetics.FlipX ? -0.42f : 0.42f, 0.12f), 3, new Color(0.55f, 0.86f, 1f), 0.7f, 2.2f);
-                        if (!local || p.inVent) break;
+                        if (Time.time >= nextPuff) WinterSnowballs.Puff((Vector2)p.transform.position + Fast.V2(p.cosmetics != null && p.cosmetics.FlipX ? -0.42f : 0.42f, 0.12f), 3, Fast.Rgba(0.55f, 0.86f, 1f), 0.7f, 2.2f);
+                        if (!local || who.InVent) break;
                         PlayerControl near = null;
                         float best = Touch;
-                        foreach (var o in PlayerControl.AllPlayerControls) {
-                            if (o == null || o == p || !WinterCookies.IsAlive(o) || o.inVent) continue;
-                            float d = Vector2.Distance(o.GetTruePosition(), p.GetTruePosition());
-                            if (d <= best) { best = d; near = o; }
+                        var all = ColdCaseFrame.Players;
+                        for (int i = 0; i < ColdCaseFrame.PlayerCount; i++) {
+                            if (all[i].Me || !all[i].Alive || all[i].InVent) continue;
+                            float d = Fast.Dist(all[i].Pos, who.Pos);
+                            if (d <= best) { best = d; near = all[i].Pc; }
                         }
                         if (near != null) RequestFreeze(near, CauseBreath);
                         break;
@@ -253,13 +255,13 @@ namespace UnknownsColdCase {
                 if (p == null) continue;
                 if (!snowmen.TryGetValue(id, out var go) || go == null) {
                     go = new GameObject("ColdCase_DisguiseSnowman") { layer = 11 };
-                    Layer(go.transform, WinterSnowmen.BaseSprite(), Color.white, 0f);
+                    Layer(go.transform, WinterSnowmen.BaseSprite(), Fast.White, 0f);
                     Layer(go.transform, WinterSnowmen.ScarfSprite(), Scarf, -0.0001f);
-                    go.transform.localScale = new Vector3(0.82f, 0.82f, 1f);
+                    go.transform.localScale = Fast.V3(0.82f, 0.82f, 1f);
                     snowmen[id] = go;
                 }
                 Vector2 feet = p.GetTruePosition();
-                go.transform.position = new Vector3(feet.x, feet.y - 0.1f, feet.y / 1000f);
+                go.transform.position = Fast.V3(feet.x, feet.y - 0.1f, feet.y / 1000f);
                 try { if (p.Visible) p.Visible = false; } catch { }
             }
         }
@@ -267,7 +269,7 @@ namespace UnknownsColdCase {
         private static void Layer(Transform parent, Sprite s, Color c, float z) {
             var go = new GameObject("s") { layer = 11 };
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 0f, z);
+            go.transform.localPosition = Fast.V3(0f, 0f, z);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = s; sr.color = c;
         }
@@ -297,7 +299,7 @@ namespace UnknownsColdCase {
                     ice[id] = go;
                 }
                 Vector2 feet = p.GetTruePosition();
-                go.transform.position = new Vector3(feet.x, feet.y - 0.12f, p.transform.position.z - 0.0005f);
+                go.transform.position = Fast.V3(feet.x, feet.y - 0.12f, p.transform.position.z - 0.0005f);
             }
         }
 

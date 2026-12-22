@@ -180,14 +180,23 @@ internal sealed class GlacierGondola : IAtlasMapWorld
 
     internal static bool Riding(PlayerControl pc) => pc != null && Current != null && RiderNow != NoRider && pc.PlayerId == RiderNow;
 
+    private static ShipStatus _reactorShip;
+    private static ReactorSystemType _reactor;
+
     /// <summary>"Runaway Gondola" ist die Reaktor-Sabotage dieser Karte: solange sie laeuft, steht die Bahn.</summary>
     internal static string Blocked()
     {
         try
         {
             var ship = ShipStatus.Instance;
-            if (ship == null || !ship.Systems.ContainsKey(SystemTypes.Reactor)) return null;
-            var r = ship.Systems[SystemTypes.Reactor].TryCast<ReactorSystemType>();
+            if (!Fast.Alive(ship)) return null;
+            if (_reactor == null || !Fast.Alive(_reactorShip) || _reactorShip.Pointer != ship.Pointer)
+            {
+                if (!ship.Systems.ContainsKey(SystemTypes.Reactor)) return null;
+                _reactor = ship.Systems[SystemTypes.Reactor].TryCast<ReactorSystemType>();
+                _reactorShip = ship;
+            }
+            var r = _reactor;
             return r != null && r.IsActive ? "STOPPED" : null;
         }
         catch { return null; }
@@ -220,7 +229,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             byte[] data = ColdCaseAssets.Read("UnknownsColdCase.Resources.maps.glacier." + file);
             if (data == null) { ColdCasePlugin.Logger.LogWarning($"{LogPrefix} missing picture {file}"); return null; }
             var tex = new Texture2D(2, 2, TextureFormat.ARGB32, false);
-            if (!ImageConversion.LoadImage(tex, data, false)) return null;
+            if (!ImageConversion.LoadImage(tex, data, false)) { Object.Destroy(tex); return null; }
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.Apply(false, true);
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
@@ -239,11 +248,11 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         if (_white != null) return _white;
         var tex = new Texture2D(4, 4, TextureFormat.ARGB32, false);
         var px = new Color32[16];
-        for (int i = 0; i < px.Length; i++) px[i] = new Color32(255, 255, 255, 255);
-        tex.SetPixels32(px);
+        for (int i = 0; i < px.Length; i++) px[i] = Fast.C32(255, 255, 255, 255);
+        Fast.Pixels(tex, px);
         tex.Apply(false, true);
         tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-        _white = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        _white = Sprite.Create(tex, new Rect(0, 0, 4, 4), Fast.V2(0.5f, 0.5f), 4f);
         _white.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
         return _white;
     }
@@ -254,7 +263,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         var go = new GameObject($"ColdCase_Gondola_{name}") { layer = 12 };
         go.transform.SetParent(_root, false);
         var ls = _root.lossyScale;
-        go.transform.localScale = new Vector3(1f / ls.x, 1f / ls.y, 1f);
+        go.transform.localScale = Fast.V3(1f / ls.x, 1f / ls.y, 1f);
         go.transform.position = pos;
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = s;
@@ -333,7 +342,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
     {
         if (!_camOwned) return;
         _camOwned = false;
-        try { if (HudManager.InstanceExists && HudManager.Instance.PlayerCam != null) HudManager.Instance.PlayerCam.Offset = Vector2.zero; }
+        try { if (HudManager.InstanceExists && HudManager.Instance.PlayerCam != null) HudManager.Instance.PlayerCam.Offset = Fast.Zero2; }
         catch { }
         if (_fade != null) _fade.enabled = false;
     }
@@ -440,8 +449,8 @@ internal sealed class GlacierGondola : IAtlasMapWorld
 
         private static void SyncFront(SpriteRenderer front, SpriteRenderer car)
         {
-            if (front == null) return;
-            bool on = car != null && car.enabled;
+            if (!Fast.Alive(front)) return;
+            bool on = Fast.Alive(car) && car.enabled;
             if (front.enabled != on) front.enabled = on;
         }
 
@@ -461,9 +470,9 @@ internal sealed class GlacierGondola : IAtlasMapWorld
     private void CameraTick(bool riding, float gap)
     {
         if (!riding) { ReleaseCamera(); _lastGap = -1f; return; }
-        var lp = PlayerControl.LocalPlayer;
+        var lp = ColdCaseFrame.Me;
         var cam = HudManager.InstanceExists ? HudManager.Instance.PlayerCam : null;
-        var main = Camera.main;
+        var main = ColdCaseFrame.Cam;
         if (lp == null || cam == null || main == null) return;
         _camOwned = true;
         // Kamera am Kartenrand festhalten: die Kabine faehrt oben aus dem Bild in die Wolken
@@ -472,7 +481,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         Vector2 p = lp.transform.position;
         float cx = Mathf.Clamp(p.x, -MapSide + halfW, MapSide - halfW);
         float cy = Mathf.Min(p.y, MapTop - ortho);
-        cam.Offset = new Vector2(cx - p.x, cy - p.y);
+        cam.Offset = Fast.V2(cx - p.x, cy - p.y);
         // Sprung ueber die Luecke (AtlasFerry setzt den Fahrgast zur Haelfte um): Kamera sofort hinterher
         if (_lastGap >= 0f && _lastGap < 0.5f && gap >= 0.5f)
         {
@@ -492,9 +501,9 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         _fade.enabled = a > 0.001f;
         if (!_fade.enabled) return;
         var c = main.transform.position;
-        _fade.transform.position = new Vector3(c.x, c.y, TopZ() - 0.2f);
-        _fade.transform.localScale = new Vector3(halfW * 2f + 2f, ortho * 2f + 2f, 1f);
-        _fade.color = new Color(0.93f, 0.96f, 1f, Mathf.SmoothStep(0f, 1f, a));
+        _fade.transform.position = Fast.V3(c.x, c.y, TopZ() - 0.2f);
+        _fade.transform.localScale = Fast.V3(halfW * 2f + 2f, ortho * 2f + 2f, 1f);
+        _fade.color = Fast.Rgba(0.93f, 0.96f, 1f, Mathf.SmoothStep(0f, 1f, a));
     }
 
     // ------------------------------------------------------------------ Leiche eines unterwegs gestorbenen Fahrgasts
@@ -504,8 +513,9 @@ internal sealed class GlacierGondola : IAtlasMapWorld
         if (rider != NoRider)
         {
             PlayerControl pc = null;
-            foreach (var p in PlayerControl.AllPlayerControls) if (p != null && p.PlayerId == rider) pc = p;
-            bool alive = pc != null && pc.Data != null && !pc.Data.IsDead;
+            ref readonly var who = ref ColdCaseFrame.Find(rider);
+            pc = who.Pc;
+            bool alive = pc != null && !who.Dead;
             if (rider == _lastRider && _riderWasAlive && !alive && pc != null)
             {
                 // Seite nach der Position beim Tod: Talseil (x < 0) oder Bergseite
@@ -525,8 +535,8 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             if (b == null || b.ParentId != _bodyOf) continue;
             Vector2 at = b.transform.position;
             if (InStation(at)) continue;
-            var dest = (_bodyFrom == 0 ? PlatValley : PlatSummit) + new Vector2(_bodyFrom == 0 ? -0.6f : 0.6f, -0.5f);
-            b.transform.position = new Vector3(dest.x, dest.y, dest.y / 1000f);
+            var dest = (_bodyFrom == 0 ? PlatValley : PlatSummit) + Fast.V2(_bodyFrom == 0 ? -0.6f : 0.6f, -0.5f);
+            b.transform.position = Fast.V3(dest.x, dest.y, dest.y / 1000f);
             ColdCasePlugin.Logger.LogInfo($"{LogPrefix} body of {_bodyOf} moved from {at.x:F1},{at.y:F1} to the platform");
         }
     }
@@ -660,7 +670,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             float t = Time.time - _t0;
             if (Time.time < _waitUntil) return;
             var car = f.Car;
-            Vector2 cp = car != null ? (Vector2)car.transform.position : Vector2.zero;
+            Vector2 cp = car != null ? (Vector2)car.transform.position : Fast.Zero2;
             float e = f.Running ? f.Elapsed : -1f;
             if (f.Running && Time.time - _lastLog > 0.5f)
             {
@@ -694,7 +704,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     RideShots(f, "up", cp, e);
                     if (!f.Running && Time.time - _rideAt > 1f)
                     {
-                        float d = Vector2.Distance(lp.GetTruePosition(), PlatSummit);
+                        float d = Fast.Dist(lp.GetTruePosition(), PlatSummit);
                         Log($"arrived up after {Time.time - _rideAt:F1} s, {d:F2} m from the summit platform (want < 0.6), canMove {lp.CanMove} (want True)");
                         if (d > 0.6f || !lp.CanMove) Fail("ride up did not end at the summit platform");
                         _phase = 4; _waitUntil = Time.time + 1.0f;
@@ -713,7 +723,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     RideShots(f, "down", cp, e);
                     if (!f.Running && Time.time - _rideAt > 1f)
                     {
-                        float d = Vector2.Distance(lp.GetTruePosition(), PlatValley);
+                        float d = Fast.Dist(lp.GetTruePosition(), PlatValley);
                         Log($"arrived down after {Time.time - _rideAt:F1} s, {d:F2} m from the valley platform (want < 0.6)");
                         if (d > 0.6f) Fail("ride down did not end at the valley platform");
                         _phase = 7; _waitUntil = Time.time + 0.8f;
@@ -796,7 +806,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     break;
                 case 14:
                 {
-                    float d = Vector2.Distance(lp.GetTruePosition(), PlatSummit);
+                    float d = Fast.Dist(lp.GetTruePosition(), PlatSummit);
                     Log($"meeting {(MeetingHud.Instance != null)}, running {f.Running} (want False), {d:F2} m from the summit platform, riderNow {RiderNow} (want 255)");
                     if (f.Running) Fail("ride survived the meeting");
                     Shot("meet_1_meeting");
@@ -826,7 +836,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
             string who = host ? "host" : "client";
             bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
             var car = f.Car;
-            Vector2 cp = car != null ? (Vector2)car.transform.position : Vector2.zero;
+            Vector2 cp = car != null ? (Vector2)car.transform.position : Fast.Zero2;
             try { _k?.Tick(f, lp); } catch (Exception e) { if (Time.time - _lastLog > 2f) { _lastLog = Time.time; Log($"kill guard test tick: {e.Message}"); } }
             if (meeting)
             {
@@ -835,7 +845,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     _sawMeeting = true;
                     Vector2 p = lp.GetTruePosition();
                     Log($"duo {who}: meeting began, ride running {f.Running} (want False), riderNow {RiderNow} (want 255), me at {p.x:F1},{p.y:F1}, " +
-                        $"{Vector2.Distance(p, PlatSummit):F2} m from summit platform, {Vector2.Distance(p, PlatValley):F2} m from valley platform");
+                        $"{Fast.Dist(p, PlatSummit):F2} m from summit platform, {Fast.Dist(p, PlatValley):F2} m from valley platform");
                     if (f.Running) Fail($"duo {who}: ride still running in the meeting");
                     _k?.MeetingBegan(f.Running, RiderNow, p);
                 }
@@ -875,7 +885,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     if (_phase == 20 && _k != null) { if (_k.TryStart()) _phase = 23; return; }
                     if (_phase == 20)
                     {
-                        bool atSummit = Vector2.Distance(lp.GetTruePosition(), PlatSummit) < Vector2.Distance(lp.GetTruePosition(), PlatValley);
+                        bool atSummit = Fast.Dist(lp.GetTruePosition(), PlatSummit) < Fast.Dist(lp.GetTruePosition(), PlatValley);
                         Snap(atSummit ? PlatSummit : PlatValley);
                         _postFrom = atSummit ? (byte)1 : (byte)0;
                         _phase = 21; _waitUntil = Time.time + 1.5f;
@@ -884,7 +894,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                     else if (_phase == 22 && !f.Running && Time.time - _rideAt > 1f)
                     {
                         var dest = _postFrom == 0 ? PlatSummit : PlatValley;
-                        Log($"duo host: second ride over, {Vector2.Distance(lp.GetTruePosition(), dest):F2} m from the platform (want < 0.6), moveable {lp.moveable}");
+                        Log($"duo host: second ride over, {Fast.Dist(lp.GetTruePosition(), dest):F2} m from the platform (want < 0.6), moveable {lp.moveable}");
                         _phase = 23;
                         AtlasPlugin.Logger.LogInfo("[Atlas/Task] diag: all done (gondola duo)");
                     }
@@ -897,7 +907,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                 if (_afterLogged || t < 3f) return;
                 _afterLogged = true;
                 Vector2 p = lp.GetTruePosition();
-                Vector2 off = Vector2.zero;
+                Vector2 off = Fast.Zero2;
                 try { off = HudManager.Instance.PlayerCam.Offset; } catch { }
                 Log($"duo {who}: after the meeting at {p.x:F1},{p.y:F1}, moveable {lp.moveable}, camera offset {off.x:F2},{off.y:F2} (want 0,0), " +
                     $"cabins at A and B: {(car != null ? car.transform.position.ToString() : "-")} / {(f.OtherCar != null ? f.OtherCar.transform.position.ToString() : "-")}");
@@ -919,7 +929,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                 if (_phase == 1) { Log($"duo host: at the summit platform, use button {UseLabel()} (want 'RIDE')"); Ride(1); _phase = 2; return; }
                 if (_phase == 2 && !f.Running && Time.time - _rideAt > 1f)
                 {
-                    Log($"duo host: first ride over before any meeting, {Vector2.Distance(lp.GetTruePosition(), PlatValley):F2} m from the valley platform");
+                    Log($"duo host: first ride over before any meeting, {Fast.Dist(lp.GetTruePosition(), PlatValley):F2} m from the valley platform");
                     _phase = 3; _waitUntil = Time.time + 1.5f;
                     return;
                 }
@@ -948,7 +958,7 @@ internal sealed class GlacierGondola : IAtlasMapWorld
                 if (rp != null)
                 {
                     Vector2 rpos = rp.GetTruePosition();
-                    float inCab = Vector2.Distance(rpos, cp + new Vector2(0f, -0.78f));
+                    float inCab = Fast.Dist(rpos, cp + Fast.V2(0f, -0.78f));
                     rider = $"{rpos.x:F1},{rpos.y:F1} ({inCab:F2} m from the seat, scale {rp.transform.localScale.y:F2}, collider {(rp.Collider != null && rp.Collider.enabled)})";
                 }
                 Log($"duo client sees: t {f.Elapsed:F1} s, cabin {cp.x:F1},{cp.y:F1} shown {(car != null && car.enabled)}, other {(f.OtherCar != null ? f.OtherCar.transform.position.ToString() : "-")}, " +

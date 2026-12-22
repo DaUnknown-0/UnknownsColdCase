@@ -65,11 +65,11 @@ namespace UnknownsColdCase {
 
         // A menu that dies with its scene never calls Close: forget the owners then.
         [HarmonyLib.HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]
-        static class ModalResetJoin { public static void Postfix() => ModalReset(); }
+        static class ModalResetJoin { public static void Postfix() { ModalReset(); ColdCaseFrame.Reset(); } }
         [HarmonyLib.HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
-        static class ModalResetEnd { public static void Postfix() => ModalReset(); }
+        static class ModalResetEnd { public static void Postfix() { ModalReset(); ColdCaseFrame.Reset(); } }
         [HarmonyLib.HarmonyPatch(typeof(MainMenuManager), nameof(MainMenuManager.Start))]
-        static class ModalResetMenu { public static void Postfix() => ModalReset(); }
+        static class ModalResetMenu { public static void Postfix() { ModalReset(); ColdCaseFrame.Reset(); } }
 
         private static float lastBlockLog = -100f;
 
@@ -122,9 +122,11 @@ namespace UnknownsColdCase {
         static class FreezeTick {
             public static void Postfix() {
                 try {
+                    bool open = ModalOpen;
+                    if (!open && !frozeHim) return;
                     var lp = PlayerControl.LocalPlayer;
-                    if (lp == null) return;
-                    if (ModalOpen) {
+                    if (!Fast.Alive(lp)) return;
+                    if (open) {
                         if (lp.moveable) { lp.moveable = false; frozeHim = true; }
                     } else if (frozeHim) {
                         // only what this lock froze; a meeting or exile that started meanwhile handles moveable itself
@@ -557,12 +559,12 @@ namespace UnknownsColdCase {
             var px = new Color[w * h];
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
-                    px[y * w + x] = new Color(1f, 1f, 1f, alpha(x + 0.5f, h - (y + 0.5f)));   // y down, like a drawing
-            tex.SetPixels(px);
+                    px[y * w + x] = Fast.Rgba(1f, 1f, 1f, alpha(x + 0.5f, h - (y + 0.5f)));   // y down, like a drawing
+            Fast.Pixels(tex, px);
             tex.filterMode = FilterMode.Bilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.Apply(false, true);
-            var s = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            var s = Sprite.Create(tex, new Rect(0, 0, w, h), Fast.V2(0.5f, 0.5f), 100f);
             tex.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             s.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             return s;
@@ -611,15 +613,15 @@ namespace UnknownsColdCase {
                 for (int x = 0; x < n; x++) {
                     float qx = Mathf.Abs(x + 0.5f - half) - (half - radius);
                     float qy = Mathf.Abs(y + 0.5f - half) - (half - radius);
-                    float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
-                    px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - outside));
+                    float outside = Fast.V2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
+                    px[y * n + x] = Fast.Rgba(1f, 1f, 1f, Mathf.Clamp01(0.5f - outside));
                 }
-            tex.SetPixels(px);
+            Fast.Pixels(tex, px);
             tex.filterMode = FilterMode.Bilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.Apply(false, true);
             float b = radius + 2;
-            var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0,
+            var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), Fast.V2(0.5f, 0.5f), 100f, 0,
                                        SpriteMeshType.FullRect, new Vector4(b, b, b, b));
             tex.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
@@ -653,16 +655,16 @@ namespace UnknownsColdCase {
                 for (int x = 0; x < n; x++) {
                     float qx = Mathf.Abs(x + 0.5f - half) - (half - radius);
                     float qy = Mathf.Abs(y + 0.5f - half) - (half - radius);
-                    float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
+                    float outside = Fast.V2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
                     float a = Mathf.Clamp01(0.5f - outside) * Mathf.Clamp01(outside + border + 0.5f);
-                    px[y * n + x] = new Color(1f, 1f, 1f, a);
+                    px[y * n + x] = Fast.Rgba(1f, 1f, 1f, a);
                 }
-            tex.SetPixels(px);
+            Fast.Pixels(tex, px);
             tex.filterMode = FilterMode.Bilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.Apply(false, true);
             float b = radius + 2;
-            var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0,
+            var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), Fast.V2(0.5f, 0.5f), 100f, 0,
                                        SpriteMeshType.FullRect, new Vector4(b, b, b, b));
             tex.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;

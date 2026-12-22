@@ -128,7 +128,17 @@ internal static partial class WinterSummon
         _ => act ? (1.55f, 2.6f) : (1.9f, 2.4f),
     };
 
+    private static readonly Sprite[] _beingArt = new Sprite[8];
+
+    /// <summary>Bild des Wesens; je Karte einmal nachgeschlagen (der Schluessel des Vorrats ist ein zusammengebauter Text).</summary>
     private static Sprite BeingSprite(WinterBeing b, bool act)
+    {
+        int i = (int)b * 2 + (act ? 1 : 0);
+        if (!Fast.Alive(_beingArt[i])) _beingArt[i] = FindBeingSprite(b, act);
+        return _beingArt[i];
+    }
+
+    private static Sprite FindBeingSprite(WinterBeing b, bool act)
     {
         string file = b == WinterBeing.Perchta ? (act ? "summon_perchta_ugly.png" : "summon_perchta_fair.png") : $"summon_{Key[(int)b]}{(act ? "_act" : "")}.png";
         var (h, w) = Size(b, act);
@@ -166,7 +176,7 @@ internal static partial class WinterSummon
     private static Sprite Dot() => Painted("dot", () =>
     {
         var c = new WinterCanvas(0.32f, 0.32f, 100f, 0.16f, 0.16f);
-        c.Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.02f), Color.white, 0.14f);
+        c.Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.02f), Fast.White, 0.14f);
         return c.ToSprite("cc_summon_dot");
     });
 
@@ -189,9 +199,9 @@ internal static partial class WinterSummon
         var c = new WinterCanvas(0.8f, 0.4f, 100f, 0.4f, 0.2f);
         foreach (float ex in new[] { -0.16f, 0.16f })
         {
-            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.07f, 0.05f), new Color(0.7f, 1f, 0.35f, 0.55f), 0.09f);
-            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.055f, 0.04f), new Color(0.85f, 1f, 0.45f, 1f), 0.012f);
-            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.012f, 0.035f), new Color(0.05f, 0.08f, 0.02f, 1f), 0.008f);
+            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.07f, 0.05f), Fast.Rgba(0.7f, 1f, 0.35f, 0.55f), 0.09f);
+            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.055f, 0.04f), Fast.Rgba(0.85f, 1f, 0.45f, 1f), 0.012f);
+            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, ex, 0f, 0.012f, 0.035f), Fast.Rgba(0.05f, 0.08f, 0.02f, 1f), 0.008f);
         }
         return c.ToSprite("cc_summon_eyes");
     });
@@ -199,14 +209,14 @@ internal static partial class WinterSummon
     private static Sprite Streak() => Painted("streak", () =>
     {
         var c = new WinterCanvas(0.5f, 0.12f, 100f, 0.25f, 0.06f);
-        c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.2f, 0f, 0.2f, 0f, 0.012f), Color.white, 0.03f);
+        c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.2f, 0f, 0.2f, 0f, 0.012f), Fast.White, 0.03f);
         return c.ToSprite("cc_summon_streak");
     });
 
     private static Sprite Shard() => Painted("shard", () =>
     {
         var c = new WinterCanvas(0.24f, 0.24f, 100f, 0.12f, 0.12f);
-        c.Shape((x, y) => WinterCanvas.Tri(x, y, -0.08f, -0.07f, 0.09f, -0.03f, -0.01f, 0.09f), new Color(0.78f, 0.92f, 1f), new Color(0.3f, 0.5f, 0.75f), 0.012f);
+        c.Shape((x, y) => WinterCanvas.Tri(x, y, -0.08f, -0.07f, 0.09f, -0.03f, -0.01f, 0.09f), Fast.Rgba(0.78f, 0.92f, 1f), Fast.Rgba(0.3f, 0.5f, 0.75f), 0.012f);
         return c.ToSprite("cc_summon_shard");
     });
 
@@ -216,7 +226,7 @@ internal static partial class WinterSummon
         for (int i = -1; i <= 1; i++)
         {
             float o = i * 0.18f;
-            c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.42f + o, 0.42f + o, 0.42f + o, -0.42f + o, 0.035f), new Color(0.92f, 0.97f, 1f), 0.02f);
+            c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.42f + o, 0.42f + o, 0.42f + o, -0.42f + o, 0.035f), Fast.Rgba(0.92f, 0.97f, 1f), 0.02f);
         }
         return c.ToSprite("cc_summon_slash");
     });
@@ -304,6 +314,10 @@ internal static partial class WinterSummon
         _bookGlow = Make("Glow", Glow(), new Vector3(0f, 1.0f, -0.0005f), _bookSr.transform);
         _bookGlow.transform.localScale = new Vector3(1.2f, 0.9f, 1f);
         _awakeAt = _spentAt = -1f;
+        _candleOn = _candleOff = null;                             // ein Ersatzbild darf einem spaeter geladenen Paket weichen
+        for (int k = 0; k < 5; k++) CandleShown[k] = 0;
+        _frostA = 0f; _ringA = -1f; _circleShown = 0; _circleSeenAt = -1f;
+        for (int i = 0; i < _beingArt.Length; i++) _beingArt[i] = null;
     }
 
     private static void DestroyView()
@@ -319,35 +333,55 @@ internal static partial class WinterSummon
         for (int k = 0; k < 5; k++) { CandleSr[k] = null; CandleGlow[k] = null; }
     }
 
+    // Stand der Anzeige: nur Aenderungen gehen an die Engine. Ausserhalb des Bilds (Sicherheitskameras zeigen den Kreis
+    // trotzdem) laeuft das Flackern gedrosselt weiter.
+    private static Sprite _candleOn, _candleOff;
+    private static readonly int[] CandleShown = new int[5];              // 0 unbekannt, sonst 1 + brennt + 2 * kalt
+    private static float _frostA, _ringA = -1f, _circleSeenAt;
+    private static int _circleShown;
+
     private static void CircleView(float now)
     {
-        if (_circleSr == null) return;
-        var on = CandleSprite(true);
-        var off = CandleSprite(false);
+        if (!Fast.Alive(_circleSr)) return;
         bool locked = now < _lockedUntil;
+        float frost = _cold ? 0.7f : locked ? 0.45f + 0.15f * Mathf.Sin(now * 6f) : 0f;
+        if (_spentAt >= 0f && _cold) frost *= Mathf.Clamp01((now - _spentAt) / 1.2f);
+        float frostA = Mathf.MoveTowards(_frostA, frost, ColdCaseFrame.Dt * 1.5f);
+        if (frostA != _frostA) { _frostA = frostA; _frostSr.color = Fast.Rgba(1f, 1f, 1f, frostA); }
+        if (!ColdCaseFrame.InView(Center.x, Center.y, 3.5f) && !ColdCaseFrame.InView(BookSpot.x, BookSpot.y, 2f))
+        {
+            if (now - _circleSeenAt < 0.2f && now >= _circleSeenAt) return;
+        }
+        _circleSeenAt = now;
+        if (!Fast.Alive(_candleOn)) _candleOn = CandleSprite(true);
+        if (!Fast.Alive(_candleOff)) _candleOff = CandleSprite(false);
         for (int k = 0; k < 5; k++)
         {
             var sr = CandleSr[k];
-            if (sr == null) continue;
+            if (!Fast.Alive(sr)) continue;
             bool lit = (_litMask & (1 << k)) != 0;
-            sr.sprite = lit ? on : off;
+            int state = 1 + (lit ? 1 : 0) + (_cold ? 2 : 0);
+            if (!lit && CandleShown[k] == state) continue;                // aus und unveraendert: steht still
+            if (CandleShown[k] != state)
+            {
+                CandleShown[k] = state;
+                sr.sprite = lit ? _candleOn : _candleOff;
+                sr.color = _cold ? Fast.Rgba(0.78f, 0.88f, 1f) : Fast.White;
+            }
             float pop = lit && CandleLitAt[k] >= 0f ? Mathf.Clamp01((now - CandleLitAt[k]) / 0.25f) : 1f;
             float flick = lit ? 1f + 0.04f * Mathf.Sin(now * 13f + k * 2.1f) : 1f;
-            sr.transform.localScale = new Vector3(1f, (0.85f + 0.15f * pop) * flick, 1f);
-            sr.color = _cold ? new Color(0.78f, 0.88f, 1f) : Color.white;
-            if (CandleGlow[k] != null)
-                CandleGlow[k].color = new Color(1f, 0.75f, 0.35f, lit ? 0.55f + 0.2f * Mathf.Sin(now * 9f + k * 1.7f) : 0f);
+            sr.transform.localScale = Fast.V3(1f, (0.85f + 0.15f * pop) * flick, 1f);
+            if (Fast.Alive(CandleGlow[k]))
+                CandleGlow[k].color = Fast.Rgba(1f, 0.75f, 0.35f, lit ? 0.55f + 0.2f * Mathf.Sin(now * 9f + k * 1.7f) : 0f);
         }
-        // Raureif: kalt nach der Beschwoerung, kurz bei einer Sperre
-        float frost = _cold ? 0.7f : locked ? 0.45f + 0.15f * Mathf.Sin(now * 6f) : 0f;
-        if (_spentAt >= 0f && _cold) frost *= Mathf.Clamp01((now - _spentAt) / 1.2f);
-        _frostSr.color = new Color(1f, 1f, 1f, Mathf.MoveTowards(_frostSr.color.a, frost, Time.deltaTime * 1.5f));
         float ring = _litMask == 31 ? 0.55f + 0.25f * Mathf.Sin(now * 5f) : 0.12f * BitCount(_litMask);
         if (_awakeAt >= 0f) ring = Mathf.Max(ring, 1f - (now - _awakeAt) / 0.8f);
         if (_spentAt >= 0f) ring = Mathf.Max(ring, 1f - (now - _spentAt) / 1.2f);
-        _circleGlow.color = new Color(0.6f, 0.85f, 1f, Mathf.Clamp01(ring) * 0.7f);
-        _circleSr.color = _cold ? new Color(0.85f, 0.92f, 1f, 0.75f) : Color.white;
-        if (_bookGlow != null) _bookGlow.color = new Color(0.55f, 0.8f, 1f, _cold ? 0.1f : 0.3f + 0.15f * Mathf.Sin(now * 2.2f));
+        ring = Mathf.Clamp01(ring) * 0.7f;
+        if (ring != _ringA) { _ringA = ring; _circleGlow.color = Fast.Rgba(0.6f, 0.85f, 1f, ring); }
+        int shown = _cold ? 2 : 1;
+        if (shown != _circleShown) { _circleShown = shown; _circleSr.color = _cold ? Fast.Rgba(0.85f, 0.92f, 1f, 0.75f) : Fast.White; }
+        if (Fast.Alive(_bookGlow)) _bookGlow.color = Fast.Rgba(0.55f, 0.8f, 1f, _cold ? 0.1f : 0.3f + 0.15f * Mathf.Sin(now * 2.2f));
     }
 
     private static int BitCount(int m) { int n = 0; for (int k = 0; k < 5; k++) if ((m & (1 << k)) != 0) n++; return n; }
@@ -355,9 +389,9 @@ internal static partial class WinterSummon
     private static void CandleLit(int k)
     {
         CandleLitAt[k] = Time.time;
-        var p = CandlePos[k] + new Vector2(0f, 0.6f);
+        var p = CandlePos[k] + Fast.V2(0f, 0.6f);
         for (int i = 0; i < 6; i++)
-            Spawn(Dot(), p, new Vector2(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(0.3f, 1.2f)), new Color(1f, 0.8f, 0.4f), 0.5f, 0.15f, true);
+            Spawn(Dot(), p, Fast.V2(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(0.3f, 1.2f)), Fast.Rgba(1f, 0.8f, 0.4f), 0.5f, 0.15f, true);
         Sfx("pop", CandlePos[k], 0.6f, 10f);
     }
 
@@ -367,7 +401,7 @@ internal static partial class WinterSummon
         for (int i = 0; i < 18; i++)
         {
             float a = i * Mathf.PI * 2f / 18f;
-            Spawn(Dot(), Center + new Vector2(Mathf.Cos(a) * RingRx, Mathf.Sin(a) * RingRy), new Vector2(0f, 0.8f), new Color(0.7f, 0.9f, 1f), 0.9f, 0.2f);
+            Spawn(Dot(), Center + Fast.V2(Mathf.Cos(a) * RingRx, Mathf.Sin(a) * RingRy), Fast.V2(0f, 0.8f), Fast.Rgba(0.7f, 0.9f, 1f), 0.9f, 0.2f);
         }
         Sfx("chime", Center, 0.8f, 14f);
     }
@@ -377,7 +411,7 @@ internal static partial class WinterSummon
         _spentAt = Time.time;
         for (int k = 0; k < 5; k++)
             for (int i = 0; i < 4; i++)
-                Spawn(Dot(), CandlePos[k] + new Vector2(0f, 0.55f), new Vector2(UnityEngine.Random.Range(-0.2f, 0.2f), UnityEngine.Random.Range(0.4f, 0.8f)), new Color(0.55f, 0.55f, 0.6f, 0.7f), 1.4f, 0.3f, false, i * 0.12f);
+                Spawn(Dot(), CandlePos[k] + Fast.V2(0f, 0.55f), Fast.V2(UnityEngine.Random.Range(-0.2f, 0.2f), UnityEngine.Random.Range(0.4f, 0.8f)), Fast.Rgba(0.55f, 0.55f, 0.6f, 0.7f), 1.4f, 0.3f, false, i * 0.12f);
         Sfx("boom", Center, 0.55f, 16f);
         Sfx("whoosh", Center, 0.7f, 16f);
     }
@@ -393,10 +427,10 @@ internal static partial class WinterSummon
         var p = Player(pid);
         Vector2 at = p != null ? p.GetTruePosition() : Center;
         for (int i = 0; i < 10; i++)
-            Spawn(Shard(), at + new Vector2(0f, 0.5f), new Vector2(UnityEngine.Random.Range(-1.4f, 1.4f), UnityEngine.Random.Range(0.4f, 1.8f)), Color.white, 0.6f, 0.22f, true);
+            Spawn(Shard(), at + Fast.V2(0f, 0.5f), Fast.V2(UnityEngine.Random.Range(-1.4f, 1.4f), UnityEngine.Random.Range(0.4f, 1.8f)), Fast.White, 0.6f, 0.22f, true);
         if (hadLit)
             for (int k = 0; k < 5; k++)
-                Spawn(Dot(), CandlePos[k] + new Vector2(0f, 0.55f), new Vector2(0f, 0.6f), new Color(0.6f, 0.6f, 0.65f, 0.7f), 1.0f, 0.25f);
+                Spawn(Dot(), CandlePos[k] + Fast.V2(0f, 0.55f), Fast.V2(0f, 0.6f), Fast.Rgba(0.6f, 0.6f, 0.65f, 0.7f), 1.0f, 0.25f);
         Sfx("clack", at, 1f, 12f);
         Sfx("whoosh", Center, 0.5f, 12f);
     }
@@ -413,6 +447,7 @@ internal static partial class WinterSummon
 
     private static void IceView(float now)
     {
+        if (IceSr.Count == 0 && FrozenUntil.Count == 0) return;
         List<byte> gone = null;
         foreach (var kv in IceSr) if (!IsFrozen(kv.Key) || _meeting) (gone ??= new List<byte>()).Add(kv.Key);
         if (gone != null) foreach (var pid in gone) { if (IceSr[pid] != null) Object.Destroy(IceSr[pid].gameObject); IceSr.Remove(pid); }
@@ -426,9 +461,10 @@ internal static partial class WinterSummon
             float age = IceAt.TryGetValue(kv.Key, out float at) ? now - at : 1f;
             float grow = Mathf.Clamp01(age / 0.2f);
             float shake = kv.Value - now < 0.8f ? 0.03f * Mathf.Sin(now * 60f) : 0f;      // kurz vor dem Auftauen zittert es
-            sr.transform.localPosition = new Vector3(feet.x + shake, feet.y - 0.12f, Depth(feet.y) - 0.0006f);
-            sr.transform.localScale = new Vector3(0.6f + 0.4f * grow, grow, 1f);
-            sr.color = new Color(1f, 1f, 1f, 0.92f);
+            var tr = sr.transform;
+            tr.localPosition = Fast.V3(feet.x + shake, feet.y - 0.12f, Depth(feet.y) - 0.0006f);
+            tr.localScale = Fast.V3(0.6f + 0.4f * grow, grow, 1f);
+            sr.color = Fast.Rgba(1f, 1f, 1f, 0.92f);
         }
     }
 
@@ -471,25 +507,26 @@ internal static partial class WinterSummon
 
     private static Color BeingColor(WinterBeing b) => b switch
     {
-        WinterBeing.Krampus => new Color(1f, 0.55f, 0.3f),
-        WinterBeing.Perchta => _variant == 0 ? new Color(1f, 0.95f, 0.7f) : new Color(0.6f, 0.75f, 0.85f),
-        WinterBeing.Wendigo => new Color(0.75f, 0.9f, 1f),
-        _ => new Color(0.75f, 1f, 0.4f),
+        WinterBeing.Krampus => Fast.Rgba(1f, 0.55f, 0.3f),
+        WinterBeing.Perchta => _variant == 0 ? Fast.Rgba(1f, 0.95f, 0.7f) : Fast.Rgba(0.6f, 0.75f, 0.85f),
+        WinterBeing.Wendigo => Fast.Rgba(0.75f, 0.9f, 1f),
+        _ => Fast.Rgba(0.75f, 1f, 0.4f),
     };
 
     private static void BeingViewTick(float dt, float now)
     {
         if (_beingGo == null || _bodySr == null) return;
-        Vector2 goal = Host() ? _pos : _netPos;
+        bool host = Host();
+        Vector2 goal = host ? _pos : _netPos;
         Vector2 before = _shownPos;
-        if (Host()) _shownPos = goal;
+        if (host) _shownPos = goal;
         else
         {
-            float gap = Vector2.Distance(_shownPos, goal);
-            _shownPos = Vector2.MoveTowards(_shownPos, goal, Mathf.Max(WalkSpeed() * 1.3f, gap * 4f) * dt);
+            float gap = Fast.Dist(_shownPos, goal);
+            _shownPos = Toward(_shownPos, goal, Mathf.Max(WalkSpeed() * 1.3f, gap * 4f) * dt);
         }
-        Vector2 step = _shownPos - before;
-        _moving = step.sqrMagnitude > 1e-7f;
+        Vector2 step = Fast.V2(_shownPos.x - before.x, _shownPos.y - before.y);
+        _moving = step.x * step.x + step.y * step.y > 1e-7f;
         if (Mathf.Abs(step.x) > 0.0005f) _faceLeft = step.x < 0f;
 
         float t = now - _beingStart;
@@ -537,14 +574,15 @@ internal static partial class WinterSummon
                 break;
         }
         float riseScale = _being == WinterBeing.Perchta ? 1f : 0.6f + 0.4f * rise;
-        _beingGo.transform.localPosition = new Vector3(_shownPos.x, _shownPos.y, Depth(_shownPos.y));
-        _bodySr.transform.localPosition = new Vector3(0f, bob, 0f);
-        _bodySr.transform.localEulerAngles = new Vector3(0f, 0f, _faceLeft ? tilt : -tilt);
-        _bodySr.transform.localScale = new Vector3(riseScale * (2f - squash), riseScale * squash, 1f);
+        _beingGo.transform.localPosition = Fast.V3(_shownPos.x, _shownPos.y, Depth(_shownPos.y));
+        var bodyTr = _bodySr.transform;
+        bodyTr.localPosition = Fast.V3(0f, bob, 0f);
+        bodyTr.localRotation = Fast.RotZ(_faceLeft ? tilt : -tilt);
+        bodyTr.localScale = Fast.V3(riseScale * (2f - squash), riseScale * squash, 1f);
         _bodySr.flipX = !_faceLeft;                                      // die Bilder blicken nach links
-        _bodySr.color = new Color(1f, 1f, 1f, alpha);
-        _shadowSr.color = new Color(0f, 0f, 0f, 0.3f * alpha);
-        _shadowSr.transform.localScale = new Vector3(_being == WinterBeing.YuleCat ? 1.6f : 1.1f, 1f, 1f);
+        _bodySr.color = Fast.Rgba(1f, 1f, 1f, alpha);
+        _shadowSr.color = Fast.Rgba(0f, 0f, 0f, 0.3f * alpha);
+        _shadowSr.transform.localScale = Fast.V3(_being == WinterBeing.YuleCat ? 1.6f : 1.1f, 1f, 1f);
 
         if (_eyesSr != null)
         {
@@ -556,21 +594,21 @@ internal static partial class WinterSummon
             if (_catArt < 0) _catArt = ColdCaseAssets.Exists(Res + "summon_julkatze.png") ? 1 : 0;
             float ex = _catArt == 1 ? (act ? 0.25f : 0.3f) * w : 0.05f;
             float ey = act ? EyeHeightAct : EyeHeight;
-            _eyesSr.transform.localPosition = new Vector3(_shownPos.x + (_faceLeft ? -ex : ex), _shownPos.y + bob + h * ey, TopZ() - 0.02f);
-            _eyesSr.color = new Color(1f, 1f, 1f, alpha * blink * (0.75f + 0.25f * Mathf.Sin(now * 3f)));
+            _eyesSr.transform.localPosition = Fast.V3(_shownPos.x + (_faceLeft ? -ex : ex), _shownPos.y + bob + h * ey, TopZ() - 0.02f);
+            _eyesSr.color = Fast.Rgba(1f, 1f, 1f, alpha * blink * (0.75f + 0.25f * Mathf.Sin(now * 3f)));
         }
 
         // Schneestaub an den Fuessen
         if (_moving && alpha > 0.3f && now >= _nextDust && _being != WinterBeing.Perchta)
         {
             _nextDust = now + 0.12f;
-            Spawn(Dot(), _shownPos + new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.05f), new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.25f), new Color(0.92f, 0.95f, 1f, 0.6f), 0.6f, 0.16f);
+            Spawn(Dot(), _shownPos + Fast.V2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.05f), Fast.V2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.25f), Fast.Rgba(0.92f, 0.95f, 1f, 0.6f), 0.6f, 0.16f);
         }
         // Perchta zieht einen Schleier aus Schneeflocken
         if (_being == WinterBeing.Perchta && alpha > 0.3f && now >= _nextDust)
         {
             _nextDust = now + 0.18f;
-            Spawn(Dot(), _shownPos + new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(0.2f, 1.8f)), new Vector2(0f, -0.25f), BeingColor(_being), 1.0f, 0.12f);
+            Spawn(Dot(), _shownPos + Fast.V2(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(0.2f, 1.8f)), Fast.V2(0f, -0.25f), BeingColor(_being), 1.0f, 0.12f);
         }
         SackTick(now);
         BeingSounds(now, alpha);
@@ -582,7 +620,7 @@ internal static partial class WinterSummon
     private static void PerchtaFlip()
     {
         for (int i = 0; i < 12; i++)
-            Spawn(Dot(), _shownPos + new Vector2(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(0.3f, 1.9f)), new Vector2(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-0.5f, 1f)), new Color(0.75f, 0.85f, 1f), 0.5f, 0.2f);
+            Spawn(Dot(), _shownPos + Fast.V2(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(0.3f, 1.9f)), Fast.V2(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-0.5f, 1f)), Fast.Rgba(0.75f, 0.85f, 1f), 0.5f, 0.2f);
         Sfx("slam", _shownPos, 0.6f, 14f);
     }
 
@@ -591,7 +629,7 @@ internal static partial class WinterSummon
         switch (b)
         {
             case WinterBeing.Krampus:
-                if (_sackSr == null) _sackSr = Make("SummonSack", SackSprite(), Vector3.zero);
+                if (_sackSr == null) _sackSr = Make("SummonSack", SackSprite(), Fast.Zero3);
                 _sackAt = Time.time;
                 _sackPos = at;
                 Sfx("thud", at, 1f, 14f);
@@ -601,21 +639,21 @@ internal static partial class WinterSummon
                 for (int i = 0; i < 24; i++)
                 {
                     float a = i * Mathf.PI * 2f / 24f;
-                    Spawn(Dot(), at + new Vector2(Mathf.Cos(a) * 0.5f, 0.4f + Mathf.Sin(a) * 0.3f), new Vector2(-Mathf.Sin(a), Mathf.Cos(a) * 0.6f + 0.6f) * 1.2f, new Color(0.85f, 0.9f, 1f), 0.9f, 0.22f);
+                    Spawn(Dot(), at + Fast.V2(Mathf.Cos(a) * 0.5f, 0.4f + Mathf.Sin(a) * 0.3f), Fast.V2(-Mathf.Sin(a), Mathf.Cos(a) * 0.6f + 0.6f) * 1.2f, Fast.Rgba(0.85f, 0.9f, 1f), 0.9f, 0.22f);
                 }
                 Sfx("whoosh", at, 1f, 14f);
                 break;
             case WinterBeing.Wendigo:
-                Spawn(Slash(), at + new Vector2(0f, 0.6f), Vector2.zero, Color.white, 0.45f, 1f);
+                Spawn(Slash(), at + Fast.V2(0f, 0.6f), Fast.Zero2, Fast.White, 0.45f, 1f);
                 for (int i = 0; i < 20; i++)
-                    Spawn(Dot(), at + new Vector2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0f, 0.8f)), new Vector2(UnityEngine.Random.Range(-1.8f, 1.8f), UnityEngine.Random.Range(-0.3f, 1.4f)), new Color(0.93f, 0.96f, 1f), 0.9f, 0.2f);
+                    Spawn(Dot(), at + Fast.V2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0f, 0.8f)), Fast.V2(UnityEngine.Random.Range(-1.8f, 1.8f), UnityEngine.Random.Range(-0.3f, 1.4f)), Fast.Rgba(0.93f, 0.96f, 1f), 0.9f, 0.2f);
                 Sfx("growl", at, 1f, 16f);
                 Sfx("slam", at, 0.7f, 16f);
                 break;
             default:
-                Spawn(Slash(), at + new Vector2(0f, 0.55f), Vector2.zero, new Color(0.8f, 1f, 0.5f), 0.4f, 0.9f);
+                Spawn(Slash(), at + Fast.V2(0f, 0.55f), Fast.Zero2, Fast.Rgba(0.8f, 1f, 0.5f), 0.4f, 0.9f);
                 for (int i = 0; i < 10; i++)
-                    Spawn(Dot(), at + new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.3f), new Vector2(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(0.2f, 1.2f)), new Color(0.2f, 0.2f, 0.25f, 0.8f), 0.7f, 0.18f);
+                    Spawn(Dot(), at + Fast.V2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.3f), Fast.V2(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(0.2f, 1.2f)), Fast.Rgba(0.2f, 0.2f, 0.25f, 0.8f), 0.7f, 0.18f);
                 Sfx("growl", at, 1f, 16f);
                 Sfx("slam", at, 0.6f, 16f);
                 break;
@@ -630,9 +668,9 @@ internal static partial class WinterSummon
         float k = Mathf.Clamp01(t / 0.28f);
         float squash = 1f + 0.18f * Mathf.Sin(Mathf.Clamp01((t - 0.28f) / 0.3f) * Mathf.PI);
         float fade = t > 1.6f ? 1f - Mathf.Clamp01((t - 1.6f) / 0.5f) : 1f;
-        _sackSr.transform.localPosition = new Vector3(_sackPos.x, _sackPos.y - 0.08f + (1f - k) * 1.1f, Depth(_sackPos.y) - 0.001f);
-        _sackSr.transform.localScale = new Vector3(squash, 2f - squash, 1f);
-        _sackSr.color = new Color(1f, 1f, 1f, k * fade);
+        _sackSr.transform.localPosition = Fast.V3(_sackPos.x, _sackPos.y - 0.08f + (1f - k) * 1.1f, Depth(_sackPos.y) - 0.001f);
+        _sackSr.transform.localScale = Fast.V3(squash, 2f - squash, 1f);
+        _sackSr.color = Fast.Rgba(1f, 1f, 1f, k * fade);
         if (t > 2.2f) { Object.Destroy(_sackSr.gameObject); _sackSr = null; _sackAt = -1f; }
     }
 
@@ -663,7 +701,7 @@ internal static partial class WinterSummon
         {
             var lp = PlayerControl.LocalPlayer;
             if (lp == null) return;
-            float near = Mathf.Clamp01(1f - Vector2.Distance(lp.GetTruePosition(), at) / range);
+            float near = Mathf.Clamp01(1f - Fast.Dist(lp.GetTruePosition(), at) / range);
             float v = vol * near * near;
             if (v < 0.03f) return;
             AtlasMaps.Sfx(clip, v);
@@ -705,55 +743,79 @@ internal static partial class WinterSummon
     // ------------------------------------------------------------------ Schneesturm (jeder Client)
 
     private static SpriteRenderer _hazeSr;
-    private static readonly List<(Transform T, SpriteRenderer Sr, float Speed, float Phase)> Streaks = new();
+    private sealed class StreakItem { public Transform T; public SpriteRenderer Sr; public float X, Y, Speed, Phase; }
+    private static readonly List<StreakItem> Streaks = new();
+    private const float WindX = -0.943858f, WindY = -0.330350f;         // (-1 | -0,35) auf Laenge 1
+    private static bool _stormOn;
+    private static float _stormAlpha = -1f;
     private const int StreakCount = 110;
 
     private static void BlizzardView(float now, float dt)
     {
         if (_blizzard <= 0.001f || _meeting)
         {
-            if (_hazeSr != null && _hazeSr.gameObject.activeSelf) { _hazeSr.gameObject.SetActive(false); foreach (var s in Streaks) if (s.T != null) s.T.gameObject.SetActive(false); }
+            if (_stormOn) StormShow(false);
             return;
         }
-        var cam = Camera.main;
-        if (cam == null || _root == null) return;
+        var cam = ColdCaseFrame.Cam;
+        if (cam is null || !Fast.Alive(_root)) return;
         Vector3 c = cam.transform.position;
         float halfH = cam.orthographicSize, halfW = halfH * cam.aspect;
         float z = TopZ() - 0.03f;
-        if (_hazeSr == null)
+        if (!Fast.Alive(_hazeSr))
         {
-            _hazeSr = Make("SummonHaze", Haze(), Vector3.zero);
+            _hazeSr = Make("SummonHaze", Haze(), Fast.Zero3);
+            var tilt = Fast.RotZ(Mathf.Atan2(WindY, WindX) * Mathf.Rad2Deg);
             for (int i = 0; i < StreakCount; i++)
             {
-                var sr = Make("SummonStreak", Streak(), new Vector3(c.x + UnityEngine.Random.Range(-halfW, halfW), c.y + UnityEngine.Random.Range(-halfH, halfH), z));
-                Streaks.Add((sr.transform, sr, UnityEngine.Random.Range(5f, 9f), UnityEngine.Random.Range(0f, 6.28f)));
+                var s = new StreakItem
+                {
+                    X = c.x + UnityEngine.Random.Range(-halfW, halfW), Y = c.y + UnityEngine.Random.Range(-halfH, halfH),
+                    Speed = UnityEngine.Random.Range(5f, 9f), Phase = UnityEngine.Random.Range(0f, 6.28f),
+                };
+                s.Sr = Make("SummonStreak", Streak(), Fast.V3(s.X, s.Y, z));
+                s.T = s.Sr.transform;
+                s.T.localRotation = tilt;
+                Streaks.Add(s);
             }
+            _stormOn = true;
+            _stormAlpha = -1f;
         }
-        if (!_hazeSr.gameObject.activeSelf) { _hazeSr.gameObject.SetActive(true); foreach (var s in Streaks) if (s.T != null) s.T.gameObject.SetActive(true); }
-        _hazeSr.transform.localPosition = new Vector3(c.x, c.y, z + 0.01f);
-        _hazeSr.transform.localScale = new Vector3(halfW * 2f / 3.2f * 1.08f, halfH * 2f / 1.8f * 1.08f, 1f);
-        _hazeSr.color = new Color(1f, 1f, 1f, 0.8f * _blizzard);
-        Vector2 wind = new Vector2(-1f, -0.35f).normalized;
-        foreach (var (t, sr, speed, phase) in Streaks)
+        if (!_stormOn) StormShow(true);
+        var ht = _hazeSr.transform;
+        ht.localPosition = Fast.V3(c.x, c.y, z + 0.01f);
+        ht.localScale = Fast.V3(halfW * 2f / 3.2f * 1.08f, halfH * 2f / 1.8f * 1.08f, 1f);
+        bool tint = _stormAlpha != _blizzard;                            // nur waehrend des Auf- und Abziehens
+        _stormAlpha = _blizzard;
+        if (tint) _hazeSr.color = Fast.Rgba(1f, 1f, 1f, 0.8f * _blizzard);
+        var streakTint = Fast.Rgba(1f, 1f, 1f, 0.75f * _blizzard);
+        foreach (var s in Streaks)
         {
-            if (t == null) continue;
-            var p = t.localPosition;
-            p += (Vector3)(wind * speed * dt);
-            p.y += Mathf.Sin(now * 3f + phase) * 0.4f * dt;
-            if (p.x < c.x - halfW - 0.5f) p.x += 2f * halfW + 1f;
-            if (p.x > c.x + halfW + 0.5f) p.x -= 2f * halfW + 1f;
-            if (p.y < c.y - halfH - 0.5f) p.y += 2f * halfH + 1f;
-            if (p.y > c.y + halfH + 0.5f) p.y -= 2f * halfH + 1f;
-            t.localPosition = new Vector3(p.x, p.y, z);
-            t.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(wind.y, wind.x) * Mathf.Rad2Deg);
-            sr.color = new Color(1f, 1f, 1f, 0.75f * _blizzard);
+            if (!Fast.Alive(s.T)) continue;
+            s.X += WindX * s.Speed * dt;
+            s.Y += WindY * s.Speed * dt + Mathf.Sin(now * 3f + s.Phase) * 0.4f * dt;
+            if (s.X < c.x - halfW - 0.5f) s.X += 2f * halfW + 1f;
+            if (s.X > c.x + halfW + 0.5f) s.X -= 2f * halfW + 1f;
+            if (s.Y < c.y - halfH - 0.5f) s.Y += 2f * halfH + 1f;
+            if (s.Y > c.y + halfH + 0.5f) s.Y -= 2f * halfH + 1f;
+            s.T.localPosition = Fast.V3(s.X, s.Y, z);
+            if (tint) s.Sr.color = streakTint;
         }
+    }
+
+    private static void StormShow(bool on)
+    {
+        _stormOn = on;
+        _stormAlpha = -1f;
+        if (Fast.Alive(_hazeSr)) _hazeSr.gameObject.SetActive(on);
+        foreach (var s in Streaks) if (Fast.Alive(s.T)) s.T.gameObject.SetActive(on);
     }
 
     private static void BlizzardDestroy()
     {
         if (_hazeSr != null) Object.Destroy(_hazeSr.gameObject);
         _hazeSr = null;
+        _stormOn = false;
         foreach (var s in Streaks) if (s.T != null) Object.Destroy(s.T.gameObject);
         Streaks.Clear();
     }
@@ -780,7 +842,8 @@ internal static partial class WinterSummon
     private sealed class Fx
     {
         public SpriteRenderer Sr;
-        public float Born, Life, Size;
+        public Transform T;
+        public float Born, Life, Size, X, Y, Z;
         public Vector2 V;
         public Color C;
         public bool Gravity;
@@ -795,7 +858,7 @@ internal static partial class WinterSummon
         sr.color = new Color(c.r, c.g, c.b, 0f);
         float sc = size / Mathf.Max(0.01f, s.bounds.size.x);              // size = Breite des Bildes in Metern
         sr.transform.localScale = new Vector3(sc, sc, 1f);
-        FxList.Add(new Fx { Sr = sr, Born = Time.time + delay, Life = life, Size = sc, V = v, C = c, Gravity = gravity });
+        FxList.Add(new Fx { Sr = sr, T = sr.transform, X = at.x, Y = at.y, Z = Depth(at.y - 1.5f), Born = Time.time + delay, Life = life, Size = sc, V = v, C = c, Gravity = gravity });
     }
 
     private static void FxTick(float now, float dt)
@@ -803,14 +866,15 @@ internal static partial class WinterSummon
         for (int i = FxList.Count - 1; i >= 0; i--)
         {
             var f = FxList[i];
-            if (f.Sr == null) { FxList.RemoveAt(i); continue; }
+            if (!Fast.Alive(f.Sr)) { FxList.RemoveAt(i); continue; }
             float t = now - f.Born;
             if (t < 0f) continue;
             if (t > f.Life) { Object.Destroy(f.Sr.gameObject); FxList.RemoveAt(i); continue; }
             if (f.Gravity) f.V.y -= 4f * dt;
-            f.Sr.transform.localPosition += (Vector3)(f.V * dt);
+            f.X += f.V.x * dt; f.Y += f.V.y * dt;
+            f.T.localPosition = Fast.V3(f.X, f.Y, f.Z);
             float a = Mathf.Clamp01(t / 0.08f) * Mathf.Clamp01((f.Life - t) / (f.Life * 0.6f));
-            f.Sr.color = new Color(f.C.r, f.C.g, f.C.b, f.C.a * a);
+            f.Sr.color = Fast.Rgba(f.C.r, f.C.g, f.C.b, f.C.a * a);
         }
     }
 
@@ -827,9 +891,9 @@ internal static partial class WinterSummon
             if (_toastRoot == null)
             {
                 _toastRoot = WinterUI.Canvas("ColdCase_SummonToast", 8800, false);
-                var box = WinterUI.Panel(_toastRoot, new Vector2(1000f, 96f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -120f));
-                _toastText = WinterUI.Label(box, "", 32f, Color.white, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero,
-                                            new Vector2(-40f, -10f), TMPro.TextAlignmentOptions.Center);
+                var box = WinterUI.Panel(_toastRoot, Fast.V2(1000f, 96f), Fast.V2(0.5f, 1f), Fast.V2(0.5f, 1f), Fast.V2(0f, -120f));
+                _toastText = WinterUI.Label(box, "", 32f, Fast.White, Fast.Zero2, Vector2.one, Fast.V2(0.5f, 0.5f), Fast.Zero2,
+                                            Fast.V2(-40f, -10f), TMPro.TextAlignmentOptions.Center);
             }
             WinterUI.SetText(_toastText, text);
             _toastRoot.SetActive(true);
@@ -841,9 +905,9 @@ internal static partial class WinterSummon
 
     private static void ToastTick(float now)
     {
-        if (_toastRoot == null || !_toastRoot.activeSelf) return;
+        if (_toastUntil < 0f || !Fast.Alive(_toastRoot) || !_toastRoot.activeSelf) return;
         float left = _toastUntil - now;
-        if (left <= 0f || MeetingHud.Instance != null) { _toastRoot.SetActive(false); return; }
+        if (left <= 0f || MeetingHud.Instance != null) { _toastRoot.SetActive(false); _toastUntil = -1f; return; }
         var cg = _toastRoot.GetComponent<CanvasGroup>() ?? _toastRoot.AddComponent<CanvasGroup>();
         cg.alpha = Mathf.Clamp01(left / 0.5f);
         cg.blocksRaycasts = false;

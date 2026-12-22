@@ -76,19 +76,19 @@ namespace UnknownsColdCase {
         internal static void Boot() => ColdCaseHandshake.Subs[SubThrow] = OnThrow;
 
         internal static void Tick(float dt) {
-            bool lobby = Active();
-            roundNow = !lobby && RoundMode();
+            bool lobby = WinterExtras.On(WinterExtras.LobbySnowballs, true) && (DiagForce ? ColdCaseFrame.Me is not null : ColdCaseFrame.InLobby && ColdCaseFrame.HostHasMod);
+            roundNow = !lobby && ColdCaseFrame.InRound && !ColdCaseFrame.Meeting && WinterCookies.Running();
             if (!lobby && !roundNow) {
                 if (balls.Count > 0 || bits.Count > 0 || white.Count > 0 || drops.Count > 0) Clear();
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
+            var lp = ColdCaseFrame.Me;
             if (lobby && !hinted && !DiagForce) {
                 hinted = true;
                 try { HudManager.Instance.Notifier.AddDisconnectMessage(De() ? "Schneeballschlacht: Rechtsklick wirft einen Schneeball." : "Snowball fight: right-click throws a snowball."); } catch { }
             }
             try {
-                if (Input.GetMouseButtonDown(1) && Time.time >= nextThrow && CanThrow(lp)) {
+                if (Input.GetMouseButtonDown(1) && ColdCaseFrame.Now >= nextThrow && CanThrow(lp)) {
                     var cam = Camera.main;
                     if (cam != null) {
                         Vector2 target = cam.ScreenToWorldPoint(Input.mousePosition);
@@ -108,7 +108,7 @@ namespace UnknownsColdCase {
         /// <summary>A throw out of the cookies' Snowball Pocket: takes one of its snowballs.</summary>
         internal static bool ThrowInRound(PlayerControl lp, Vector2 target) {
             if (!CookieWinter.CanThrow(lp)) return false;
-            if (Vector2.Distance((Vector2)lp.transform.position + new Vector2(0f, 0.15f), target) < 0.3f) return false;   // no throw, no snowball lost
+            if (Fast.Dist((Vector2)lp.transform.position + Fast.V2(0f, 0.15f), target) < 0.3f) return false;   // no throw, no snowball lost
             ThrowLocal(lp, target);
             CookieWinter.UseCharge(lp.PlayerId);
             return true;
@@ -184,14 +184,14 @@ namespace UnknownsColdCase {
 
         private static void Place(Ball b) {
             float k = Mathf.Clamp01(b.Age / b.Life);
-            Vector2 g = Vector2.Lerp(b.From, b.To, k);
+            Vector2 g = Fast.V2(b.From.x + (b.To.x - b.From.x) * k, b.From.y + (b.To.y - b.From.y) * k);
             float h = Height(b, k);
             // in front of everything that stands on the floor; the shadow stays on it
-            b.Shadow.position = new Vector3(g.x, g.y - 0.3f, g.y / 1000f + 0.0005f);
+            b.Shadow.position = Fast.V3(g.x, g.y - 0.3f, g.y / 1000f + 0.0005f);
             float ss = Mathf.Lerp(1f, 0.6f, Mathf.Clamp01(h / 1.4f));
-            b.Shadow.localScale = new Vector3(ss, ss, 1f);
-            b.Pic.position = new Vector3(g.x, g.y + h, -1f);
-            b.Pic.localEulerAngles = new Vector3(0f, 0f, b.Age * 420f);
+            b.Shadow.localScale = Fast.V3(ss, ss, 1f);
+            b.Pic.position = Fast.V3(g.x, g.y + h, -1f);
+            b.Pic.localEulerAngles = Fast.V3(0f, 0f, b.Age * 420f);
         }
 
         private static void Fly(float dt) {
@@ -199,18 +199,21 @@ namespace UnknownsColdCase {
                 var b = balls[i];
                 b.Age += dt;
                 float k = b.Age / b.Life;
-                Vector2 g = Vector2.Lerp(b.From, b.To, Mathf.Clamp01(k));
                 PlayerControl hit = null;
                 if (Height(b, Mathf.Clamp01(k)) < 0.6f && k > 0.12f) {
+                    float c = Mathf.Clamp01(k);
+                    var g = Fast.V2(b.From.x + (b.To.x - b.From.x) * c, b.From.y + (b.To.y - b.From.y) * c);
                     try {
-                        foreach (var p in PlayerControl.AllPlayerControls) {
-                            if (p == null || p.PlayerId == b.Thrower || p.Data == null || p.Data.IsDead || p.Data.Disconnected || (roundNow && p.inVent)) continue;
-                            if (Vector2.Distance(p.transform.position, g) <= HitRadius) { hit = p; break; }
+                        var all = ColdCaseFrame.Players;
+                        for (int n = 0; n < ColdCaseFrame.PlayerCount; n++) {
+                            // the feet lie at most 0.4 below the transform: a cheap look before asking for the exact place
+                            if (all[n].Id == b.Thrower || !all[n].Alive || (roundNow && all[n].InVent) || Fast.Dist(all[n].Pos, g) > HitRadius + 1.5f) continue;
+                            if (Fast.Dist(Fast.To2(all[n].Pc.transform.position), g) <= HitRadius) { hit = all[n].Pc; break; }
                         }
                     } catch { }
                 }
                 if (hit != null || k >= 1f) {
-                    Vector2 at = hit != null ? (Vector2)hit.transform.position + new Vector2(0f, 0.1f) : b.To + new Vector2(0f, -0.25f);
+                    Vector2 at = hit != null ? (Vector2)hit.transform.position + Fast.V2(0f, 0.1f) : b.To + Fast.V2(0f, -0.25f);
                     Burst(at, hit != null);
                     if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; Sfx.Ouch(at); if (roundNow) CookieWinter.OnBallHit(hit); }
                     if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
@@ -222,21 +225,23 @@ namespace UnknownsColdCase {
             for (int i = bits.Count - 1; i >= 0; i--) {
                 var p = bits[i];
                 p.Age += dt;
-                if (p.Age >= p.Life || p.T == null) {
-                    if (p.T != null) UnityEngine.Object.Destroy(p.T.gameObject);
+                bool alive = Fast.Alive(p.T);
+                if (p.Age >= p.Life || !alive) {
+                    if (alive) UnityEngine.Object.Destroy(p.T.gameObject);
                     bits.RemoveAt(i);
                     continue;
                 }
                 float k = p.Age / p.Life;
                 if (p.Flat) {
-                    p.Sr.color = new Color(1f, 1f, 1f, 0.9f * (1f - k * k));
+                    p.Sr.color = Fast.Rgba(1f, 1f, 1f, 0.9f * (1f - k * k));
                     continue;
                 }
                 if (!p.Drift) p.Vel.y -= 5f * dt;                              // breath drifts, snow falls
-                p.T.position += (Vector3)(p.Vel * dt);
+                var at = p.T.position;
+                p.T.position = Fast.V3(at.x + p.Vel.x * dt, at.y + p.Vel.y * dt, at.z);
                 float s = p.Size * (1f - 0.6f * k);
-                p.T.localScale = new Vector3(s, s, 1f);
-                p.Sr.color = new Color(p.Tint.r, p.Tint.g, p.Tint.b, 1f - k);
+                p.T.localScale = Fast.V3(s, s, 1f);
+                p.Sr.color = Fast.Rgba(p.Tint.r, p.Tint.g, p.Tint.b, 1f - k);
             }
             for (int i = drops.Count - 1; i >= 0; i--) {
                 var d = drops[i];
@@ -246,7 +251,7 @@ namespace UnknownsColdCase {
                 bool gone = p == null || p.Data == null || p.Data.IsDead || d.Root == null;
                 if (gone || d.Age >= d.Life) {
                     if (!gone) {
-                        Burst((Vector2)p.transform.position + new Vector2(0f, 0.1f), true);
+                        Burst((Vector2)p.transform.position + Fast.V2(0f, 0.1f), true);
                         Stick(d.Target, d.White, true); Hits++;
                         Sfx.Ouch((Vector2)p.transform.position);
                     }
@@ -256,11 +261,11 @@ namespace UnknownsColdCase {
                 }
                 float k = d.Age / d.Life;
                 Vector3 at = p.transform.position;
-                d.Shadow.position = new Vector3(at.x, at.y - 0.3f, at.y / 1000f + 0.0005f);
+                d.Shadow.position = Fast.V3(at.x, at.y - 0.3f, at.y / 1000f + 0.0005f);
                 float ss = Mathf.Lerp(0.5f, 1.5f, k);
-                d.Shadow.localScale = new Vector3(ss, ss, 1f);
-                d.Pic.position = new Vector3(at.x, at.y + 0.3f + 3.4f * (1f - k * k), -1f);
-                d.Pic.localEulerAngles = new Vector3(0f, 0f, d.Age * 300f);
+                d.Shadow.localScale = Fast.V3(ss, ss, 1f);
+                d.Pic.position = Fast.V3(at.x, at.y + 0.3f + 3.4f * (1f - k * k), -1f);
+                d.Pic.localEulerAngles = Fast.V3(0f, 0f, d.Age * 300f);
             }
         }
 
@@ -273,9 +278,9 @@ namespace UnknownsColdCase {
             for (int i = 0; i < n; i++) {
                 var go = Spr(null, Art.Puff(), tint, out var sr);
                 float size = UnityEngine.Random.Range(0.1f, 0.2f) * scale;
-                go.transform.position = new Vector3(at.x, at.y, -1f);
-                go.transform.localScale = new Vector3(size, size, 1f);
-                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), UnityEngine.Random.Range(0.15f, 0.5f)), Life = life, Size = size, Tint = tint, Drift = true });
+                go.transform.position = Fast.V3(at.x, at.y, -1f);
+                go.transform.localScale = Fast.V3(size, size, 1f);
+                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = Fast.V2(UnityEngine.Random.Range(-0.3f, 0.3f), UnityEngine.Random.Range(0.15f, 0.5f)), Life = life, Size = size, Tint = tint, Drift = true });
             }
         }
 
@@ -296,18 +301,18 @@ namespace UnknownsColdCase {
             int n = onPlayer ? 12 : 7;
             for (int i = 0; i < n; i++) {
                 float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f), v = UnityEngine.Random.Range(0.8f, 2.4f);
-                var go = Spr(null, Art.Puff(), Color.white, out var sr);
+                var go = Spr(null, Art.Puff(), Fast.White, out var sr);
                 float size = UnityEngine.Random.Range(0.12f, 0.26f);
-                go.transform.position = new Vector3(at.x, at.y, -1f);
-                go.transform.localScale = new Vector3(size, size, 1f);
-                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = new Vector2(Mathf.Cos(a), Mathf.Sin(a) * 0.8f + 0.6f) * v, Life = UnityEngine.Random.Range(0.35f, 0.6f), Size = size });
+                go.transform.position = Fast.V3(at.x, at.y, -1f);
+                go.transform.localScale = Fast.V3(size, size, 1f);
+                bits.Add(new Bit { T = go.transform, Sr = sr, Vel = Fast.V2(Mathf.Cos(a), Mathf.Sin(a) * 0.8f + 0.6f) * v, Life = UnityEngine.Random.Range(0.35f, 0.6f), Size = size });
             }
             if (!onPlayer) {
-                var go = Spr(null, Art.Splat(), Color.white, out var sr);
-                go.transform.position = new Vector3(at.x, at.y, at.y / 1000f + 0.0004f);
-                go.transform.localEulerAngles = new Vector3(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+                var go = Spr(null, Art.Splat(), Fast.White, out var sr);
+                go.transform.position = Fast.V3(at.x, at.y, at.y / 1000f + 0.0004f);
+                go.transform.localEulerAngles = Fast.V3(0f, 0f, UnityEngine.Random.Range(0f, 360f));
                 float s = UnityEngine.Random.Range(0.8f, 1.1f);
-                go.transform.localScale = new Vector3(s, s * 0.6f, 1f);
+                go.transform.localScale = Fast.V3(s, s * 0.6f, 1f);
                 bits.Add(new Bit { T = go.transform, Sr = sr, Life = 4f, Flat = true });
             }
         }
@@ -325,24 +330,26 @@ namespace UnknownsColdCase {
             done.Clear();
             foreach (var kv in white) {
                 var l = kv.Value;
-                PlayerControl p = null;
-                try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(kv.Key) : null; p = info != null ? info.Object : null; } catch { }
-                float left = l.Until - Time.time;
-                if (p == null || p.Data == null || p.Data.IsDead || left <= 0f) { done.Add(kv.Key); continue; }
+                ref readonly var who = ref ColdCaseFrame.Find(kv.Key);
+                float left = l.Until - ColdCaseFrame.Now;
+                if (who.Pc is null || who.Dead || left <= 0f) { done.Add(kv.Key); continue; }
+                var p = who.Pc;
                 try {
-                    if (l.T == null) {
-                        var go = Spr(p.transform, Art.Splat(), Color.white, out l.Sr);
+                    if (!Fast.Alive(l.T)) {
+                        var go = Spr(p.transform, Art.Splat(), Fast.White, out l.Sr);
                         go.layer = p.gameObject.layer;
                         l.T = go.transform;
                         float s = l.Big ? 0.62f : UnityEngine.Random.Range(0.3f, 0.38f);
-                        l.T.localScale = new Vector3(s, s * (l.Big ? 0.55f : 0.8f), 1f);
-                        l.T.localPosition = l.Big ? new Vector3(0f, 0.52f, -0.002f)
-                            : new Vector3(UnityEngine.Random.Range(-0.16f, 0.16f), UnityEngine.Random.Range(-0.02f, 0.24f), -0.002f);
-                        l.T.localEulerAngles = new Vector3(0f, 0f, l.Big ? 0f : UnityEngine.Random.Range(0f, 360f));
+                        l.T.localScale = Fast.V3(s, s * (l.Big ? 0.55f : 0.8f), 1f);
+                        l.T.localPosition = l.Big ? Fast.V3(0f, 0.52f, -0.002f)
+                            : Fast.V3(UnityEngine.Random.Range(-0.16f, 0.16f), UnityEngine.Random.Range(-0.02f, 0.24f), -0.002f);
+                        l.T.localEulerAngles = Fast.V3(0f, 0f, l.Big ? 0f : UnityEngine.Random.Range(0f, 360f));
                     }
-                    var body = p.cosmetics != null && p.cosmetics.currentBodySprite != null ? p.cosmetics.currentBodySprite.BodySprite : null;
-                    l.Sr.enabled = p.Visible && !p.inVent && (body == null || body.enabled);
-                    l.Sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(left / 0.5f));
+                    var cos = p.cosmetics;
+                    var cur = Fast.Alive(cos) ? cos.currentBodySprite : null;
+                    var body = cur?.BodySprite;
+                    l.Sr.enabled = !who.InVent && p.Visible && (!Fast.Alive(body) || body.enabled);
+                    l.Sr.color = Fast.Rgba(1f, 1f, 1f, Mathf.Clamp01(left / 0.5f));
                 } catch (Exception e) { WinterExtras.LogOnce("snow lump", e); }
             }
             foreach (byte id in done) { if (white[id].T != null) UnityEngine.Object.Destroy(white[id].T.gameObject); white.Remove(id); }
@@ -378,7 +385,7 @@ namespace UnknownsColdCase {
                 try {
                     if (clip == null || !On) return;
                     var lp = PlayerControl.LocalPlayer;
-                    float dist = lp != null ? Vector2.Distance(lp.transform.position, at) : 0f;
+                    float dist = lp != null ? Fast.Dist(lp.transform.position, at) : 0f;
                     float k = Mathf.Clamp01(1f - dist / Hearing);
                     if (k <= 0.02f) return;
                     float pan = lp != null ? Mathf.Clamp((at.x - lp.transform.position.x) / Hearing, -0.6f, 0.6f) : 0f;
@@ -429,7 +436,7 @@ namespace UnknownsColdCase {
                             data[f] = sum / channels;
                         }
                         var clip = AudioClip.Create(name, frames, 1, rate, false);
-                        clip.SetData(data, 0);
+                        Fast.Samples(clip, data);
                         clip.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
                         return clip;
                     }

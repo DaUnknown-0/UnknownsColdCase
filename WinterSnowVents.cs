@@ -39,6 +39,7 @@ namespace UnknownsColdCase {
         private static GameObject ring;
         private static SpriteRenderer ringSr;
         private static float dig;
+        private static bool ringOn;
         private static int digVent = -1;
 
         // host
@@ -74,24 +75,24 @@ namespace UnknownsColdCase {
 
         // ---------------------------------------------------------------- tick
         internal static void Tick(float dt) {
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (heaps.Count > 0 || canMoveSince >= 0f || hostDone) { Clear(); canMoveSince = -1f; hostDone = false; }
                 return;
             }
-            bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+            bool meeting = ColdCaseFrame.Meeting;
             if (meeting) { wasMeeting = true; canMoveSince = -1f; dig = 0f; ShowRing(null, 0f); return; }
             if (wasMeeting) { wasMeeting = false; hostDone = false; }   // a fresh snowfall after every meeting
             if (!WinterExtras.On(SnowedVents, false)) { if (heaps.Count > 0) Clear(); }
-            if (AmHost() && !DiagNoHost) HostTick();
+            if ((ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) && !DiagNoHost) HostTick();
             DigTick(dt);
             PuffTick();
         }
 
         private static void HostTick() {
-            if (!Wanted() || hostDone) return;
-            var lp = PlayerControl.LocalPlayer;
+            if (hostDone || !Wanted()) return;
             if (canMoveSince < 0f) {
-                if (lp == null || !lp.CanMove) return;
+                var lp = ColdCaseFrame.Me;
+                if (lp is null || !lp.CanMove) return;
                 canMoveSince = Time.time;
             }
             if (Time.time - canMoveSince < FirstDelay) return;
@@ -116,22 +117,23 @@ namespace UnknownsColdCase {
 
         // ---------------------------------------------------------------- digging (own client)
         private static void DigTick(float dt) {
-            var lp = PlayerControl.LocalPlayer;
+            var lp = ColdCaseFrame.Me;
             Heap near = null; int nearId = -1;
-            if (heaps.Count > 0 && lp != null && lp.Data != null && !lp.Data.IsDead && lp.CanMove && !lp.inVent && CanVent(lp)) {
-                Vector2 me = lp.GetTruePosition();
+            if (heaps.Count > 0 && !ColdCaseFrame.MeDead) {
+                Vector2 me = ColdCaseFrame.MePos;
                 float best = Reach;
                 foreach (var kv in heaps) {
-                    float d = Vector2.Distance(me, kv.Value.Pos);
+                    float d = Fast.Dist(me, kv.Value.Pos);
                     if (d <= best) { best = d; near = kv.Value; nearId = kv.Key; }
                 }
+                if (near != null && !(lp.CanMove && !lp.inVent && CanVent(lp))) near = null;
             }
             if (near == null) { dig = 0f; digVent = -1; ShowRing(null, 0f); return; }
             if (nearId != digVent) { dig = 0f; digVent = nearId; }
             dig += dt;
             float need = Mathf.Max(0.5f, WinterExtras.Num(DigTime, 3f));
             ShowRing(near, dig / need);
-            if (near.Go != null) near.Go.transform.localPosition = (Vector3)near.Pos + new Vector3(Mathf.Sin(Time.time * 40f) * 0.02f, 0f, near.Go.transform.localPosition.z);
+            if (near.Go != null) near.Go.transform.localPosition = (Vector3)near.Pos + Fast.V3(Mathf.Sin(Time.time * 40f) * 0.02f, 0f, near.Go.transform.localPosition.z);
             if (dig < need) return;
             int id = nearId;
             dig = 0f; digVent = -1;
@@ -183,7 +185,7 @@ namespace UnknownsColdCase {
                 // on the vent's own layer: a buried vent shows like the vent itself, also outside the light
                 var go = new GameObject("ColdCase_SnowVent") { layer = v.gameObject.layer };
                 // in front of the vent (vents sit a little behind the floor plane), behind players standing next to it
-                go.transform.position = new Vector3(at.x, at.y, v.transform.position.z - 0.001f);
+                go.transform.position = Fast.V3(at.x, at.y, v.transform.position.z - 0.001f);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = HeapSprite();
                 heaps[id] = new Heap { Go = go, Sr = sr, Pos = at };
@@ -197,7 +199,7 @@ namespace UnknownsColdCase {
             Dug++;
             if (h.Go != null) {
                 var p = new GameObject("ColdCase_SnowPuff") { layer = h.Go.layer };
-                p.transform.position = h.Go.transform.position + new Vector3(0f, 0f, -0.002f);
+                p.transform.position = h.Go.transform.position + Fast.V3(0f, 0f, -0.002f);
                 p.AddComponent<SpriteRenderer>().sprite = PuffSprite();
                 puffs.Add((p, Time.time));
                 UnityEngine.Object.Destroy(h.Go);
@@ -209,9 +211,9 @@ namespace UnknownsColdCase {
                 var (go, born) = puffs[i];
                 float k = (Time.time - born) / PuffTime;
                 if (go == null || k >= 1f) { if (go != null) UnityEngine.Object.Destroy(go); puffs.RemoveAt(i); continue; }
-                go.transform.localScale = Vector3.one * (0.8f + 0.9f * k);
+                go.transform.localScale = Fast.One3 * (0.8f + 0.9f * k);
                 var sr = go.GetComponent<SpriteRenderer>();
-                if (sr != null) sr.color = new Color(1f, 1f, 1f, 1f - k);
+                if (sr != null) sr.color = Fast.Rgba(1f, 1f, 1f, 1f - k);
             }
         }
 
@@ -223,7 +225,12 @@ namespace UnknownsColdCase {
         }
 
         private static void ShowRing(Heap at, float k) {
-            if (at == null) { if (ring != null) ring.SetActive(false); return; }
+            if (at == null) {
+                if (ringOn && Fast.Alive(ring)) ring.SetActive(false);
+                ringOn = false;
+                return;
+            }
+            ringOn = true;
             if (ring == null) {
                 ring = new GameObject("ColdCase_DigRing") { layer = 5 };
                 UnityEngine.Object.DontDestroyOnLoad(ring);
@@ -233,11 +240,11 @@ namespace UnknownsColdCase {
                 ringSr.material = new Material(Shader.Find("Sprites/Default"));
             }
             ring.SetActive(true);
-            ring.transform.position = new Vector3(at.Pos.x, at.Pos.y + 0.55f, -1f);
+            ring.transform.position = Fast.V3(at.Pos.x, at.Pos.y + 0.55f, -1f);
             // the ring fills clockwise: drawn as a full ring, the missing part hidden by a rotating cut is not worth
             // it, so it grows instead
-            ring.transform.localScale = Vector3.one * (0.35f + 0.65f * Mathf.Clamp01(k));
-            ringSr.color = Color.Lerp(new Color(0.7f, 0.9f, 1f, 0.9f), new Color(1f, 1f, 1f, 1f), k);
+            ring.transform.localScale = Fast.One3 * (0.35f + 0.65f * Mathf.Clamp01(k));
+            ringSr.color = Color.Lerp(Fast.Rgba(0.7f, 0.9f, 1f, 0.9f), Fast.Rgba(1f, 1f, 1f, 1f), k);
         }
 
         // ---------------------------------------------------------------- vent rules

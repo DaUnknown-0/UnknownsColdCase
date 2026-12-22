@@ -43,6 +43,7 @@ namespace UnknownsColdCase {
         private static Sprite sprigSprite, ringSprite;
         private static bool sprigDrawn;
         private static float shownAt;
+        private static Color ringColor;
 
         // host
         private static float canMoveSince = -1f, nextMove;
@@ -71,16 +72,16 @@ namespace UnknownsColdCase {
         /// <summary>This player stands under the mistletoe (inside the ring).</summary>
         internal static bool Covers(PlayerControl p) {
             if (!has || p == null) return false;
-            try { return Vector2.Distance(p.GetTruePosition(), spot) <= Radius; } catch { return false; }
+            try { return Fast.Dist(p.GetTruePosition(), spot) <= Radius; } catch { return false; }
         }
 
         // ---------------------------------------------------------------- tick
         internal static void Tick(float dt) {
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (has || canMoveSince >= 0f || inMeeting) { Take(); canMoveSince = -1f; inMeeting = false; }
                 return;
             }
-            bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+            bool meeting = ColdCaseFrame.Meeting;
             if (meeting) {
                 // it comes down with every meeting on every screen; the host hangs it again afterwards
                 if (has) Take();
@@ -89,7 +90,7 @@ namespace UnknownsColdCase {
                 return;
             }
             inMeeting = false;
-            if (AmHost() && !DiagNoHost) HostTick();
+            if ((ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) && !DiagNoHost) HostTick();
             // Tiered compilation may drop the detour on TOR's kill check; while the mistletoe hangs, the shared guard
             // looks every 10 s and sets it again if needed (TorKillCheckGuard.cs)
             if (has) TorKillCheckGuard.Watch("the mistletoe");
@@ -102,9 +103,9 @@ namespace UnknownsColdCase {
                 canMoveSince = -1f;
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
             if (canMoveSince < 0f) {
-                if (lp == null || !lp.CanMove) return;
+                var lp = ColdCaseFrame.Me;
+                if (lp is null || !lp.CanMove) return;
                 canMoveSince = Time.time;
             }
             if (!has) {
@@ -135,7 +136,7 @@ namespace UnknownsColdCase {
                     if (c == null) continue;
                     Vector2 p = c.transform.position;
                     if (Mathf.Abs(p.x) > 200f || Mathf.Abs(p.y) > 200f) continue;      // parked far outside (unused consoles)
-                    if (has && Vector2.Distance(p, spot) < MinHop) continue;
+                    if (has && Fast.Dist(p, spot) < MinHop) continue;
                     var q = OntoFloor(p);
                     if (!Enclosed(q)) continue;                                         // stepped off the map (outer wall)
                     cands.Add(q);
@@ -144,7 +145,7 @@ namespace UnknownsColdCase {
             if (cands.Count == 0) {
                 try { foreach (var v in ShipStatus.Instance.AllVents) if (v != null) cands.Add(v.transform.position); } catch { }
             }
-            if (cands.Count == 0) return PlayerControl.LocalPlayer != null ? PlayerControl.LocalPlayer.GetTruePosition() : Vector2.zero;
+            if (cands.Count == 0) return PlayerControl.LocalPlayer != null ? PlayerControl.LocalPlayer.GetTruePosition() : Fast.Zero2;
             return cands[rnd.Next(cands.Count)];
         }
 
@@ -155,7 +156,7 @@ namespace UnknownsColdCase {
             foreach (float d in new[] { 0.9f, 0.6f }) {
                 for (int i = 0; i < 8; i++) {
                     float a = (270f + i * 45f) * Mathf.Deg2Rad;               // straight down first: most consoles hang on a top wall
-                    var cand = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                    var cand = p + Fast.V2(Mathf.Cos(a), Mathf.Sin(a)) * d;
                     try { if (!WinterCookies.Blocked(cand, 0.3f, mask) && !Crosses(p, cand, mask)) return cand; } catch { return p; }
                 }
             }
@@ -167,8 +168,8 @@ namespace UnknownsColdCase {
         private static bool Enclosed(Vector2 p) {
             int mask = Constants.ShipAndObjectsMask;
             try {
-                return Crosses(p, p + new Vector2(80f, 0f), mask) && Crosses(p, p + new Vector2(-80f, 0f), mask)
-                    && Crosses(p, p + new Vector2(0f, 80f), mask) && Crosses(p, p + new Vector2(0f, -80f), mask);
+                return Crosses(p, p + Fast.V2(80f, 0f), mask) && Crosses(p, p + Fast.V2(-80f, 0f), mask)
+                    && Crosses(p, p + Fast.V2(0f, 80f), mask) && Crosses(p, p + Fast.V2(0f, -80f), mask);
             } catch { return true; }
         }
 
@@ -210,28 +211,27 @@ namespace UnknownsColdCase {
             TorKillCheckGuard.Ensure("the mistletoe (hung)", false);
             shownAt = Time.time;
             if (root == null) Build();
-            root.transform.position = new Vector3(at.x, at.y, 0f);
+            root.transform.position = Fast.V3(at.x, at.y, 0f);
             // the ring lies on the floor behind everybody standing in it, the sprig hangs in front of them
-            ringSr.transform.position = new Vector3(at.x, at.y, at.y / 1000f + 0.003f);
-            sprig.position = new Vector3(at.x, at.y + 1.15f, -0.5f);
+            ringSr.transform.position = Fast.V3(at.x, at.y, at.y / 1000f + 0.003f);
+            sprig.position = Fast.V3(at.x, at.y + 1.15f, -0.5f);
+            ringColor = ringSr.color;
             root.SetActive(true);
         }
 
         private static void Take() {
+            if (has && Fast.Alive(root)) root.SetActive(false);
             has = false;
-            if (root != null) root.SetActive(false);
         }
 
         private static void Animate() {
-            if (!has || root == null) return;
-            float t = Time.time - shownAt;
+            if (!has || !Fast.Alive(root)) return;
+            float t = ColdCaseFrame.Now - shownAt;
             float k = Mathf.Clamp01(t / 0.6f);
             // drops in from above, then sways a little
-            sprig.position = new Vector3(spot.x, spot.y + 1.15f + (1f - k) * (1f - k) * 1.2f, -0.5f);
-            sprig.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.7f) * 5f);
-            var c = ringSr.color;
-            c.a = k * (0.75f + 0.25f * Mathf.Sin(t * 2.4f));
-            ringSr.color = c;
+            sprig.position = Fast.V3(spot.x, spot.y + 1.15f + (1f - k) * (1f - k) * 1.2f, -0.5f);
+            sprig.localRotation = Fast.RotZ(Mathf.Sin(t * 1.7f) * 5f);
+            ringSr.color = Fast.Fade(ringColor, k * (0.75f + 0.25f * Mathf.Sin(t * 2.4f)));
         }
 
         private static void Build() {

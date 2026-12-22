@@ -90,9 +90,14 @@ internal sealed class GlacierIceWorld : IAtlasMapWorld
     {
         var pc = ph.myPlayer;
         var body = ph.body;
-        bool can = pc != null && pc.Data != null && !pc.Data.IsDead && pc.CanMove && !pc.inVent && body != null;
-        Vector2 pos = can ? pc.GetTruePosition() : Vector2.zero;
-        if (!can || !OnIce(pos))
+        // the position first: almost every step of a round is off the ice
+        bool can = Fast.Alive(pc) && Fast.Alive(body) && OnIce(pc.GetTruePosition());
+        if (can)
+        {
+            var d = pc.Data;
+            can = Fast.Alive(d) && !d.IsDead && pc.CanMove && !pc.inVent;
+        }
+        if (!can)
         {
             _on = false;   // beim Verlassen kein Nachgleiten: die normale Bewegung gilt sofort
             return;
@@ -110,18 +115,25 @@ internal sealed class GlacierIceWorld : IAtlasMapWorld
         else
         {
             // Was die Physik wirklich zugelassen hat: an der Bande bleibt die Bewegung in Wandrichtung stecken.
-            Vector2 got = (bodyPos - _lastPos) / dt;
-            if (got.sqrMagnitude > 100f) got = _v;                  // Sprung (Teleport, Leiter): nicht als Aufprall werten
+            Vector2 got = Fast.V2((bodyPos.x - _lastPos.x) / dt, (bodyPos.y - _lastPos.y) / dt);
+            if (got.x * got.x + got.y * got.y > 100f) got = _v;                  // Sprung (Teleport, Leiter): nicht als Aufprall werten
             if (Mathf.Abs(_v.x) > 0.4f && Mathf.Abs(got.x) < 0.25f * Mathf.Abs(_v.x)) _v.x = -Bounce * _v.x;
             if (Mathf.Abs(_v.y) > 0.4f && Mathf.Abs(got.y) < 0.25f * Mathf.Abs(_v.y)) _v.y = -Bounce * _v.y;
         }
 
         float walk = Mathf.Max(0.5f, ph.TrueSpeed);
-        float top = TopSpeed * Mathf.Max(walk, want.magnitude);
-        if (want.sqrMagnitude > 0.0004f) _v += want.normalized * (Accel * walk / 2.5f) * dt;
-        _v *= Mathf.Exp(-Drag * dt);
-        if (_v.magnitude > top) _v = _v.normalized * top;
-        if (_v.sqrMagnitude < 0.0025f && want.sqrMagnitude < 0.0004f) _v = Vector2.zero;
+        float wantSq = want.x * want.x + want.y * want.y, wantLen = Mathf.Sqrt(wantSq);
+        float top = TopSpeed * Mathf.Max(walk, wantLen);
+        if (wantSq > 0.0004f)
+        {
+            float push = Accel * walk / 2.5f * dt / wantLen;
+            _v.x += want.x * push; _v.y += want.y * push;
+        }
+        float keep = Mathf.Exp(-Drag * dt);
+        _v.x *= keep; _v.y *= keep;
+        float len = Mathf.Sqrt(_v.x * _v.x + _v.y * _v.y);
+        if (len > top) { _v.x *= top / len; _v.y *= top / len; len = top; }
+        if (len * len < 0.0025f && wantSq < 0.0004f) _v = Fast.Zero2;
         body.velocity = _v;
         _lastPos = bodyPos;
     }
@@ -248,9 +260,9 @@ internal static class GlacierIcePatch
         try
         {
             var w = GlacierIceWorld.Current;
-            if (w == null || __instance == null || !__instance.AmOwner) return;
+            if (w == null || !Fast.Alive(__instance) || !ColdCaseFrame.IsMe(__instance.myPlayer)) return;
             if ((GlacierIceWorld.DiagPush != 0f || GlacierIceWorld.DiagPushY != 0f) && __instance.body != null)
-                __instance.body.velocity = new Vector2(GlacierIceWorld.DiagPush, GlacierIceWorld.DiagPushY) * __instance.TrueSpeed;
+                __instance.body.velocity = Fast.V2(GlacierIceWorld.DiagPush, GlacierIceWorld.DiagPushY) * __instance.TrueSpeed;
             w.Step(__instance);
         }
         catch { }

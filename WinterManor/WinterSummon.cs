@@ -170,11 +170,11 @@ internal static partial class WinterSummon
     {
         if (!_built) return;
         float now = Time.time;
-        bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+        bool meeting = ColdCaseFrame.Meeting;
         if (meeting && !_meeting) OnMeetingStart();
+        if (meeting != _meeting && Fast.Alive(_root)) _root.gameObject.SetActive(!meeting);
         _meeting = meeting;
-        if (_root != null && _root.gameObject.activeSelf == meeting) _root.gameObject.SetActive(!meeting);
-        var lp = PlayerControl.LocalPlayer;
+        var lp = ColdCaseFrame.Me;
         if (!meeting && _roundStart < 0f && lp != null && lp.CanMove) _roundStart = now;
 
         try { FreezeTick(now, lp); } catch (Exception e) { LogOnce("freeze", e); }
@@ -241,7 +241,7 @@ internal static partial class WinterSummon
 
     private static void OfferUse(PlayerControl lp, float now)
     {
-        if (lp == null || !LocalAlive() || _localFrozen || BookOpen || ChooserOpen) return;
+        if (ColdCaseFrame.MeDead || _localFrozen || BookOpen || ChooserOpen) return;
         if (AtlasMaps.CanReach(BookSpot, BookReach))
         {
             AtlasMaps.OfferUse("READ", "task_villa_btn_secret.png", RequestRead);
@@ -268,7 +268,7 @@ internal static partial class WinterSummon
         for (int k = 0; k < 5; k++)
         {
             if ((_litMask & (1 << k)) != 0 || !AtlasMaps.CanReach(CandlePos[k], CandleReach)) continue;
-            float d = Vector2.Distance(me, CandlePos[k]);
+            float d = Fast.Dist(me, CandlePos[k]);
             if (d < bestD) { bestD = d; best = k; }
         }
         if (best >= 0)
@@ -326,7 +326,7 @@ internal static partial class WinterSummon
         float now = Time.time;
         if (!RoundOpen() || _cold || now < _lockedUntil || k < 0 || k > 4) return;
         if (!Alive(who) || who.inVent || IsFrozen(who.PlayerId)) return;
-        if (Vector2.Distance(who.GetTruePosition(), CandlePos[k]) > CandleReach + Slack) return;
+        if (Fast.Dist(who.GetTruePosition(), CandlePos[k]) > CandleReach + Slack) return;
         if ((_litMask & (1 << k)) != 0) return;
         var order = EnsureOrder();
         // Schritt = Zahl der brennenden Kerzen (gezuendet wird nur in richtiger Folge). So stimmt er auch bei einem Host,
@@ -369,12 +369,12 @@ internal static partial class WinterSummon
         float now = Time.time;
         if (!RoundOpen() || _cold || now < _lockedUntil || _litMask != 31 || (byte)b > 3) return;
         if (!Alive(who) || who.inVent || IsFrozen(who.PlayerId)) return;
-        if (Vector2.Distance(who.GetTruePosition(), Center) > CallReach + Slack) return;
+        if (Fast.Dist(who.GetTruePosition(), Center) > CallReach + Slack) return;
         if (!Readers.Contains(who.PlayerId)) { HostFail(who, 1); return; }
         byte variant = 0;
         if (b == WinterBeing.Perchta) variant = PerchtaFair(who) ? (byte)0 : (byte)1;
         byte pid = who.PlayerId;
-        Vector2 at = Center + new Vector2(0f, -0.15f);
+        Vector2 at = Center + Fast.V2(0f, -0.15f);
         Send(SubSummon, w => { w.Write((byte)b); w.Write(pid); w.Write(variant); w.Write(at.x); w.Write(at.y); });
         ApplySummon(b, pid, variant, at);
         HostBeingStart();
@@ -487,7 +487,7 @@ internal static partial class WinterSummon
             {
                 if (Minigame.Instance != null) Minigame.Instance.ForceClose();
                 lp.moveable = false;
-                lp.MyPhysics.body.velocity = Vector2.zero;
+                lp.MyPhysics.body.velocity = Fast.Zero2;
             }
             catch { }
             _localFrozen = true;

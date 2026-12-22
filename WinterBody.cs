@@ -22,19 +22,24 @@ namespace UnknownsColdCase {
             public Vector3 BodyScale, SkinScale, VisorScale;
         }
         private static readonly Dictionary<int, Hidden> hidden = new();
-        private static readonly Dictionary<int, (CosmeticsLayer co, PlayerControl pc)> owners = new();
+        // Key: the hat's native pointer. The entry keeps the hat's wrapper, so the address cannot be handed out again.
+        private sealed class Owner { public HatParent Hat; public CosmeticsLayer Co; public PlayerControl Pc; public int Id; }
+        private static readonly Dictionary<System.IntPtr, Owner> owners = new();
 
-        private static (CosmeticsLayer co, PlayerControl pc) OwnerOf(HatParent hat) {
-            int id = hat.GetInstanceID();
-            if (owners.TryGetValue(id, out var e) && e.co != null) return e;
+        private static Owner OwnerOf(HatParent hat) {
+            var key = hat.Pointer;
+            if (owners.TryGetValue(key, out var e) && Fast.Alive(e.Co)) return e;
             CosmeticsLayer co = null; PlayerControl pc = null;
             try { co = hat.GetComponentInParent<CosmeticsLayer>(); pc = hat.GetComponentInParent<PlayerControl>(); } catch { }
             if (owners.Count > 256) owners.Clear();
-            owners[id] = (co, pc);
-            return (co, pc);
+            return owners[key] = new Owner { Hat = hat, Co = co, Pc = pc, Id = Fast.Alive(co) ? co.GetInstanceID() : 0 };
         }
 
-        private static void Scale0(Transform t) { if (t != null && t.localScale != Vector3.zero) t.localScale = Vector3.zero; }
+        private static void Scale0(Transform t) {
+            if (!Fast.Alive(t)) return;
+            var s = t.localScale;
+            if (s.x != 0f || s.y != 0f || s.z != 0f) t.localScale = Fast.Zero3;
+        }
 
         private static void Restore(int id) {
             if (!hidden.TryGetValue(id, out var h)) return;
@@ -48,21 +53,22 @@ namespace UnknownsColdCase {
 
         /// <summary>Called from the hat update for every hat: hides the body under a whole-figure costume, otherwise puts a
         /// previously hidden body back.</summary>
-        internal static void Handle(HatParent hat) {
-            if (hat == null) return;
-            var (co, pc) = OwnerOf(hat);
-            int id = co != null ? co.GetInstanceID() : 0;
-            if (hat.Hat != null && BodylessHats.Contains(hat.Hat.name)) { HideBodyOnly(co, pc, id); return; }
-            if (hidden.Count > 0 && id != 0) Restore(id);
+        internal static void Handle(HatParent hat, bool bodyless) {
+            if (!bodyless && hidden.Count == 0) return;                    // the usual case: nobody wears such a costume
+            var o = OwnerOf(hat);
+            if (bodyless) HideBodyOnly(o.Co, o.Pc, o.Id);
+            else if (o.Id != 0) Restore(o.Id);
         }
 
         private static void HideBodyOnly(CosmeticsLayer co, PlayerControl pc, int id) {
-            if (co == null) return;
+            if (!Fast.Alive(co)) return;
             SpriteRenderer body = null;
-            try { body = co.currentBodySprite != null ? co.currentBodySprite.BodySprite : null; } catch { }
+            try { body = co.currentBodySprite?.BodySprite; } catch { }
             bool off = false;
-            try { off = pc != null && (pc.Data == null || pc.Data.IsDead || pc.inVent || pc.inMovingPlat); } catch { }
-            if (body == null || off || co.CurrentBodyType != PlayerBodyTypes.Normal) { Restore(id); return; }
+            try {
+                if (Fast.Alive(pc)) { var d = pc.Data; off = !Fast.Alive(d) || d.IsDead || pc.inVent || pc.inMovingPlat; }
+            } catch { }
+            if (!Fast.Alive(body) || off || co.CurrentBodyType != PlayerBodyTypes.Normal) { Restore(id); return; }
             if (!hidden.TryGetValue(id, out var h)) {
                 // Another mod's whole-figure costume (worn just before) may still have the body at scale 0 in this frame:
                 // taking that as the original would leave the crewmate invisible later. Its own restore comes this frame.

@@ -194,16 +194,17 @@ internal static partial class WinterSummon
     private static void UiTick(float now)
     {
         ToastTick(now);
+        if (_bookRoot is null && _chooserRoot is null) return;
         var lp = PlayerControl.LocalPlayer;
         bool dead = !LocalAlive();
         if (_bookRoot != null)
         {
-            bool far = lp == null || Vector2.Distance(lp.GetTruePosition(), BookSpot) > BookReach + 1.2f;
+            bool far = lp == null || Fast.Dist(lp.GetTruePosition(), BookSpot) > BookReach + 1.2f;
             if (Input.GetKeyDown(KeyCode.Escape) || dead || _meeting || far) CloseBook();
         }
         if (_chooserRoot != null)
         {
-            bool far = lp == null || Vector2.Distance(lp.GetTruePosition(), Center) > CallReach + 1.2f;
+            bool far = lp == null || Fast.Dist(lp.GetTruePosition(), Center) > CallReach + 1.2f;
             if (Input.GetKeyDown(KeyCode.Escape) || dead || _meeting || far || _litMask != 31 || _cold) CloseChooser();
         }
     }

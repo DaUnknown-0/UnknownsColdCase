@@ -173,14 +173,14 @@ namespace UnknownsColdCase {
                 case CookieEffect.DoubleDip: case CookieEffect.ReindeerCompass: case CookieEffect.PeekAPop: case CookieEffect.StickyToffee: case CookieEffect.VentMint:
                 case CookieEffect.FizzPop: case CookieEffect.HomingHumbug:
                 case CookieEffect.SnowmanDisguise: case CookieEffect.SnowballPocket: case CookieEffect.HotChocolate: case CookieEffect.FrostBreath:
-                    return new Color(0.55f, 1f, 0.45f);
+                    return Fast.Rgba(0.55f, 1f, 0.45f);
                 case CookieEffect.Fruitcake: case CookieEffect.FogFudge: case CookieEffect.ExtraChore: case CookieEffect.Hiccups: case CookieEffect.LightsOut:
                 case CookieEffect.Earmuffs: case CookieEffect.Jinkies: case CookieEffect.Butterfingers: case CookieEffect.Glowing: case CookieEffect.CrowCompany: case CookieEffect.Gobstopper:
                 case CookieEffect.TattletaleTaffy: case CookieEffect.BrainFreeze: case CookieEffect.ReverseGummy: case CookieEffect.WrapperTrail:
                 case CookieEffect.NaughtyList: case CookieEffect.ThinIce: case CookieEffect.Avalanche: case CookieEffect.FrozenPole:
-                    return new Color(1f, 0.45f, 0.4f);
+                    return Fast.Rgba(1f, 0.45f, 0.4f);
                 default:
-                    return new Color(0.85f, 0.6f, 1f);
+                    return Fast.Rgba(0.85f, 0.6f, 1f);
             }
         }
 
@@ -198,7 +198,7 @@ namespace UnknownsColdCase {
                 var d = Px[y * W + x];
                 float oa = a + d.a * (1f - a);
                 if (oa <= 0f) return;
-                Px[y * W + x] = new Color((c.r * a + d.r * d.a * (1f - a)) / oa, (c.g * a + d.g * d.a * (1f - a)) / oa, (c.b * a + d.b * d.a * (1f - a)) / oa, oa);
+                Px[y * W + x] = Fast.Rgba((c.r * a + d.r * d.a * (1f - a)) / oa, (c.g * a + d.g * d.a * (1f - a)) / oa, (c.b * a + d.b * d.a * (1f - a)) / oa, oa);
             }
 
             public void Ellipse(float cx, float cy, float rx, float ry, Color c) {
@@ -222,13 +222,13 @@ namespace UnknownsColdCase {
 
             public void Line(float x0, float y0, float x1, float y1, float w, Color c) {
                 float minx = Mathf.Min(x0, x1) - w - 2, maxx = Mathf.Max(x0, x1) + w + 2, miny = Mathf.Min(y0, y1) - w - 2, maxy = Mathf.Max(y0, y1) + w + 2;
-                var a = new Vector2(x0, y0); var ab = new Vector2(x1 - x0, y1 - y0);
+                var a = Fast.V2(x0, y0); var ab = Fast.V2(x1 - x0, y1 - y0);
                 float len2 = Mathf.Max(ab.sqrMagnitude, 0.0001f);
                 for (int y = (int)miny; y <= maxy; y++)
                     for (int x = (int)minx; x <= maxx; x++) {
-                        var p = new Vector2(x + 0.5f, y + 0.5f);
+                        var p = Fast.V2(x + 0.5f, y + 0.5f);
                         float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
-                        float d = Vector2.Distance(p, a + ab * t);
+                        float d = Fast.Dist(p, a + ab * t);
                         Put(x, y, c, w * 0.5f + 0.5f - d);
                     }
             }
@@ -263,7 +263,7 @@ namespace UnknownsColdCase {
                 for (int y = (int)(cy - r - 2); y <= cy + r + 2; y++)
                     for (int x = (int)(cx - r - 2); x <= cx + r + 2; x++) {
                         if (x < 0 || y < 0 || x >= W || y >= H) continue;
-                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy)) - r;
+                        float d = Fast.Dist(Fast.V2(x + 0.5f, y + 0.5f), Fast.V2(cx, cy)) - r;
                         float keep = Mathf.Clamp01(d + 0.5f);
                         var p = Px[y * W + x]; p.a *= keep; Px[y * W + x] = p;
                     }
@@ -285,14 +285,14 @@ namespace UnknownsColdCase {
                         if (best <= d.a) continue;
                         float a = best - d.a;          // rim only where the drawing is not
                         float oa = d.a + a * c.a;
-                        Px[y * W + x] = new Color(Mathf.Lerp(c.r, d.r, d.a / Mathf.Max(oa, 0.001f)), Mathf.Lerp(c.g, d.g, d.a / Mathf.Max(oa, 0.001f)), Mathf.Lerp(c.b, d.b, d.a / Mathf.Max(oa, 0.001f)), oa);
+                        Px[y * W + x] = Fast.Rgba(Mathf.Lerp(c.r, d.r, d.a / Mathf.Max(oa, 0.001f)), Mathf.Lerp(c.g, d.g, d.a / Mathf.Max(oa, 0.001f)), Mathf.Lerp(c.b, d.b, d.a / Mathf.Max(oa, 0.001f)), oa);
                     }
             }
 
             public Texture2D ToTexture(string name) {
                 var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                 tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-                tex.SetPixels(Px);
+                Fast.Pixels(tex, Px);
                 tex.Apply(false, false);
                 return tex;
             }
@@ -451,7 +451,7 @@ namespace UnknownsColdCase {
                     c.Tri(31, 15.5f, 37, 14, 31, 12.5f, C(0.85f, 0.65f, 0.15f));
                     c.Disc(29, 15, 0.9f, C(1f, 0.9f, 0.4f));
                     var tex = c.ToTexture("cookie_crow" + f);
-                    crowSprites[f] = Sprite.Create(tex, new Rect(0, 0, 40, 26), new Vector2(0.5f, 0.5f), 40f / 0.42f);
+                    crowSprites[f] = Sprite.Create(tex, new Rect(0, 0, 40, 26), Fast.V2(0.5f, 0.5f), 40f / 0.42f);
                     crowSprites[f].hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
                 }
             }
@@ -467,13 +467,13 @@ namespace UnknownsColdCase {
                 for (int x = 0; x < n; x++) {
                     float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(dx * dx + dy * dy);
                     float a = Mathf.Clamp01(1f - r);
-                    px[y * n + x] = new Color(1f, 1f, 1f, a * a);
+                    px[y * n + x] = Fast.Rgba(1f, 1f, 1f, a * a);
                 }
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-            tex.SetPixels(px);
+            Fast.Pixels(tex, px);
             tex.Apply(false, false);
-            glowSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);      // 1 unit across
+            glowSprite = Sprite.Create(tex, new Rect(0, 0, n, n), Fast.V2(0.5f, 0.5f), n);      // 1 unit across
             glowSprite.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return glowSprite;
         }
@@ -482,18 +482,18 @@ namespace UnknownsColdCase {
             if (pixelSprite != null) return pixelSprite;
             var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
             var px = new Color[16];
-            for (int i = 0; i < 16; i++) px[i] = Color.white;
-            tex.SetPixels(px);
+            for (int i = 0; i < 16; i++) px[i] = Fast.White;
+            Fast.Pixels(tex, px);
             tex.Apply(false, false);
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-            pixelSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);    // 1 unit
+            pixelSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), Fast.V2(0.5f, 0.5f), 4f);    // 1 unit
             pixelSprite.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return pixelSprite;
         }
 
         // ================================================================ world cookies
         private static GameObject cookieRoot;
-        private static readonly Dictionary<byte, (GameObject go, SpriteRenderer sr, SpriteRenderer shadow, float phase)> cookieObjs = new();
+        private static readonly Dictionary<byte, (GameObject go, SpriteRenderer sr, SpriteRenderer shadow, float phase, Transform art)> cookieObjs = new();
 
         internal static void RebuildCookies() {
             foreach (var o in cookieObjs.Values) if (o.go != null) UnityEngine.Object.Destroy(o.go);
@@ -519,7 +519,7 @@ namespace UnknownsColdCase {
                 art.transform.SetParent(go.transform, false);
                 var sr = art.AddComponent<SpriteRenderer>();
                 sr.sprite = KindSprite(c.Kind);
-                cookieObjs[c.Index] = (go, sr, shSr, c.Index * 0.77f);
+                cookieObjs[c.Index] = (go, sr, shSr, c.Index * 0.77f, art.transform);
             }
         }
 
@@ -539,41 +539,44 @@ namespace UnknownsColdCase {
                                    C(1f, 1f, 1f), C(1f, 0.93f, 0.55f), C(0.94f, 0.88f, 0.72f), C(0.4f, 0.9f, 0.3f), C(0.9f, 0.15f, 0.15f), C(0.64f, 0.78f, 0.52f) }[kind % 12];
                 for (int i = 0; i < 7; i++) {
                     var go = new GameObject("puff") { layer = 11 };
-                    go.transform.position = at + new Vector3(0f, 0f, -0.01f);
-                    go.transform.localScale = Vector3.one * 0.09f;
+                    go.transform.position = at + Fast.V3(0f, 0f, -0.01f);
+                    go.transform.localScale = Fast.One3 * 0.09f;
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = Glow();
                     sr.color = col;
                     float ang = i / 7f * Mathf.PI * 2f;
-                    puffs.Add((sr, new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f) * 0.9f, Time.time + 0.45f));
+                    puffs.Add((sr, Fast.V3(Mathf.Cos(ang), Mathf.Sin(ang), 0f) * 0.9f, Time.time + 0.45f));
                 }
             } catch { }
         }
 
         // ================================================================ per frame
         internal static void Tick(bool meeting) {
-            float t = Time.time;
+            float t = ColdCaseFrame.Now;
             // cookies bob a little; the pictures (baked shadow, pivot on the floor) only breathe, so the shadow stays put
             foreach (var o in cookieObjs.Values) {
-                if (o.sr == null) continue;
-                if (o.shadow == null) {
+                if (!Fast.Alive(o.sr) || !o.sr.isVisible) continue;        // nobody sees the ones outside the picture
+                if (!Fast.Alive(o.shadow)) {
                     float b = 0.035f * Mathf.Sin(t * 2.6f + o.phase);
-                    o.sr.transform.localScale = new Vector3(1f - b * 0.6f, 1f + b, 1f);
+                    o.art.localScale = Fast.V3(1f - b * 0.6f, 1f + b, 1f);
                     continue;
                 }
-                o.sr.transform.localPosition = new Vector3(0f, 0.05f + 0.035f * Mathf.Sin(t * 2.6f + o.phase), 0f);
-                o.sr.transform.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(t * 1.7f + o.phase));
+                o.art.localPosition = Fast.V3(0f, 0.05f + 0.035f * Mathf.Sin(t * 2.6f + o.phase), 0f);
+                o.art.localRotation = Fast.RotZ(6f * Mathf.Sin(t * 1.7f + o.phase));
             }
             for (int i = puffs.Count - 1; i >= 0; i--) {
                 var p = puffs[i];
-                if (p.sr == null || t >= p.until) { if (p.sr != null) UnityEngine.Object.Destroy(p.sr.gameObject); puffs.RemoveAt(i); continue; }
-                p.sr.transform.position += p.v * Time.deltaTime;
-                var col = p.sr.color; col.a = Mathf.Clamp01((p.until - t) / 0.45f); p.sr.color = col;
+                bool alive = Fast.Alive(p.sr);
+                if (!alive || t >= p.until) { if (alive) UnityEngine.Object.Destroy(p.sr.gameObject); puffs.RemoveAt(i); continue; }
+                float dt = ColdCaseFrame.Dt;
+                var tr = p.sr.transform; var at = tr.position;
+                tr.position = Fast.V3(at.x + p.v.x * dt, at.y + p.v.y * dt, at.z);
+                p.sr.color = Fast.Fade(p.sr.color, Mathf.Clamp01((p.until - t) / 0.45f));
             }
             TickPopup();
             TickHint();
-            var lp = PlayerControl.LocalPlayer;
-            if (meeting || lp == null) {
+            var lp = ColdCaseFrame.Me;
+            if (meeting || lp is null) {
                 HideScreenFx();
                 TickCrows(true);
                 TickGlow(true);
@@ -609,8 +612,8 @@ namespace UnknownsColdCase {
             TickSway(false);
             TickMute(false);
             TickFake(null);
-            if (statusText != null) statusText.gameObject.SetActive(false);
-            if (flashSr != null) flashSr.enabled = false;
+            TickStatus(null);
+            FlashOff();
         }
 
         internal static void Clear() {
@@ -625,23 +628,24 @@ namespace UnknownsColdCase {
         }
 
         // ---- UI helpers (world -> UI camera mapping) ----
-        internal static Camera UiCam() => HudManager.InstanceExists ? HudManager.Instance.UICamera : null;
+        internal static Camera UiCam() => ColdCaseFrame.UiCam;
 
         internal static bool ToUi(Vector3 world, out Vector3 ui) {
             ui = default;
-            var main = Camera.main;
+            var main = ColdCaseFrame.Cam;
             var uiCam = UiCam();
-            if (main == null || uiCam == null) return false;
+            if (main is null || uiCam is null) return false;
             var vp = main.WorldToViewportPoint(world);
-            ui = uiCam.ViewportToWorldPoint(new Vector3(vp.x, vp.y, 10f));
+            ui = uiCam.ViewportToWorldPoint(Fast.V3(vp.x, vp.y, 10f));
             ui.z = -50f;
             return vp.x > -0.1f && vp.x < 1.1f && vp.y > -0.1f && vp.y < 1.1f;
         }
 
         internal static float UiPerWorld() {
-            var main = Camera.main; var uiCam = UiCam();
-            if (main == null || uiCam == null || main.orthographicSize <= 0f) return 1f;
-            return uiCam.orthographicSize / main.orthographicSize;
+            var main = ColdCaseFrame.Cam; var uiCam = UiCam();
+            if (main is null || uiCam is null) return 1f;
+            float size = main.orthographicSize;
+            return size <= 0f ? 1f : uiCam.orthographicSize / size;
         }
 
         internal static SpriteRenderer UiSr(string name, Sprite s, int order) {
@@ -655,11 +659,12 @@ namespace UnknownsColdCase {
 
         internal static void Cover(SpriteRenderer sr, float z) {
             var uiCam = UiCam();
-            if (uiCam == null || sr == null) return;
+            if (uiCam is null || !Fast.Alive(sr)) return;
             var c = uiCam.transform.position;
-            sr.transform.position = new Vector3(c.x, c.y, z);
+            var tr = sr.transform;
+            tr.position = Fast.V3(c.x, c.y, z);
             float h = uiCam.orthographicSize * 2.2f;
-            sr.transform.localScale = new Vector3(h * uiCam.aspect * 1.05f, h, 1f);
+            tr.localScale = Fast.V3(h * uiCam.aspect * 1.05f, h, 1f);
         }
 
         internal static TextMeshPro NewText(string name) {
@@ -698,14 +703,14 @@ namespace UnknownsColdCase {
                     if (popupText != null) {
                         popupText.transform.SetParent(popupRoot.transform, false);
                         popupText.alignment = TextAlignmentOptions.Left;
-                        popupText.rectTransform.pivot = new Vector2(0f, 0.5f);
+                        popupText.rectTransform.pivot = Fast.V2(0f, 0.5f);
                     }
                     if (popupPicture) {
                         popupBody = NewText("CookieCardBody");
                         if (popupBody != null) {
                             popupBody.transform.SetParent(popupRoot.transform, false);
                             popupBody.alignment = TextAlignmentOptions.TopLeft;
-                            popupBody.rectTransform.pivot = new Vector2(0f, 1f);
+                            popupBody.rectTransform.pivot = Fast.V2(0f, 1f);
                         }
                         if (popupText != null) popupText.alignment = TextAlignmentOptions.BottomLeft;
                         // the card picture is opaque (order 300): both texts have to sort above it
@@ -731,6 +736,8 @@ namespace UnknownsColdCase {
                 }
                 else SetCardText(kindName, $"<color=#{Hex(tint)}>{name}</color>", body);
                 popupAt = Time.time;
+                popupShown = -1f;
+                layoutNext = 0f;
                 popupRoot.SetActive(true);
                 LayoutPopup();
             } catch (Exception e) { ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} card failed: {e.Message}"); }
@@ -787,8 +794,8 @@ namespace UnknownsColdCase {
                     hintText = NewText("CookieHint");
                     if (hintText == null) return;
                     hintText.alignment = TextAlignmentOptions.Center;
-                    hintText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                    hintText.rectTransform.sizeDelta = new Vector2(10f, 2f);
+                    hintText.rectTransform.pivot = Fast.V2(0.5f, 0.5f);
+                    hintText.rectTransform.sizeDelta = Fast.V2(10f, 2f);
                     hintText.sortingOrder = 305;
                 }
                 hintText.text = $"<color=#FFB060>{text}</color>";
@@ -803,16 +810,16 @@ namespace UnknownsColdCase {
         internal static void TickHintOnly() { try { TickHint(); } catch { } }
 
         private static void TickHint() {
-            if (hintText == null || !hintText.gameObject.activeSelf) return;
+            if (!Fast.Alive(hintText) || !hintText.gameObject.activeSelf) return;
             float t = Time.time - hintAt;
             var uiCam = UiCam();
             if (t > HintLife || uiCam == null || WinterCookies.InMeeting()) { hintText.gameObject.SetActive(false); return; }
             // with a minigame open the hint moves to the top edge instead of lying across the minigame
             bool minigame = false;
             try { minigame = Minigame.Instance != null; } catch { }
-            var at = uiCam.ViewportToWorldPoint(new Vector3(0.5f, minigame ? 0.945f : 0.64f, 10f));
-            hintText.transform.position = new Vector3(at.x, at.y + 0.08f * Mathf.Clamp01(t / 0.3f), -62f);
-            hintText.transform.localScale = Vector3.one * 0.62f;
+            var at = uiCam.ViewportToWorldPoint(Fast.V3(0.5f, minigame ? 0.945f : 0.64f, 10f));
+            hintText.transform.position = Fast.V3(at.x, at.y + 0.08f * Mathf.Clamp01(t / 0.3f), -62f);
+            hintText.transform.localScale = Fast.One3 * 0.62f;
             hintText.alpha = Mathf.Clamp01(t / 0.15f) * (1f - Mathf.Clamp01((t - (HintLife - 0.6f)) / 0.6f));
         }
 
@@ -840,30 +847,32 @@ namespace UnknownsColdCase {
         private const float CardTitleTop = 22f, CardTitleBottom = 70f, CardBodyTop = 84f, CardBodyBottom = 172f;
 
         private static float textBase = -1f;
+        private static float iconScale = 1f, iconPop = 1f, layoutNext;      // the icon's size without the opening pop
 
         private static void LayoutPopup() {
             var uiCam = UiCam();
             if (uiCam == null || popupRoot == null) return;
-            var top = uiCam.ViewportToWorldPoint(new Vector3(0.5f, 0.8f, 10f));
+            var top = uiCam.ViewportToWorldPoint(Fast.V3(0.5f, 0.8f, 10f));
             float w = uiCam.orthographicSize * uiCam.aspect;
             if (popupPicture) {
                 float cw = Mathf.Min(3.9f, w * 1.0f), u = cw / CardPxW;     // 28.10. abends (DrSuspect): kleiner, vorher 5,8 / 1,5
                 float l = top.x - cw / 2f, tp = top.y + CardPxH * u / 2f;
-                Vector3 At(float px, float py, float z) => new Vector3(l + px * u, tp - py * u, z);
-                popupBack.transform.position = new Vector3(top.x, top.y, -60f);
-                popupBack.transform.localScale = new Vector3(cw, cw, 1f);                  // sprite is 1 unit wide
+                Vector3 At(float px, float py, float z) => Fast.V3(l + px * u, tp - py * u, z);
+                popupBack.transform.position = Fast.V3(top.x, top.y, -60f);
+                popupBack.transform.localScale = Fast.V3(cw, cw, 1f);                  // sprite is 1 unit wide
                 var isp = popupIcon.sprite;
                 float pivotUp = isp != null && isp.rect.height > 0f ? 0.5f - isp.pivot.y / isp.rect.height : 0f;   // picture pivot sits on the floor
                 popupIcon.transform.position = At(CardIconX, CardIconY + pivotUp * CardIconPx, -61f);
                 float iconUnits = popupIcon.sprite != null ? popupIcon.sprite.bounds.size.x : 1f;
-                popupIcon.transform.localScale = Vector3.one * (CardIconPx * u / Mathf.Max(iconUnits, 0.01f));
+                iconScale = CardIconPx * u / Mathf.Max(iconUnits, 0.01f);
+                popupIcon.transform.localScale = Fast.V3(iconScale, iconScale, iconScale);
                 const float ts = 0.42f;
                 if (popupText != null) {
                     if (textBase < 0f) textBase = popupText.fontSize;
                     popupText.transform.position = At(CardTextX, CardTitleBottom, -61f);
-                    popupText.transform.localScale = Vector3.one * ts;
-                    popupText.rectTransform.pivot = new Vector2(0f, 0f);
-                    popupText.rectTransform.sizeDelta = new Vector2((CardTextR - CardTextX) * u / ts, (CardTitleBottom - CardTitleTop) * u / ts);
+                    popupText.transform.localScale = Fast.One3 * ts;
+                    popupText.rectTransform.pivot = Fast.V2(0f, 0f);
+                    popupText.rectTransform.sizeDelta = Fast.V2((CardTextR - CardTextX) * u / ts, (CardTitleBottom - CardTitleTop) * u / ts);
                     popupText.enableWordWrapping = false;
                     popupText.enableAutoSizing = true;
                     popupText.fontSizeMax = textBase * 1.15f;
@@ -871,8 +880,8 @@ namespace UnknownsColdCase {
                 }
                 if (popupBody != null) {
                     popupBody.transform.position = At(CardTextX, CardBodyTop, -61f);
-                    popupBody.transform.localScale = Vector3.one * ts;
-                    popupBody.rectTransform.sizeDelta = new Vector2((CardTextR - CardTextX) * u / ts, (CardBodyBottom - CardBodyTop) * u / ts);
+                    popupBody.transform.localScale = Fast.One3 * ts;
+                    popupBody.rectTransform.sizeDelta = Fast.V2((CardTextR - CardTextX) * u / ts, (CardBodyBottom - CardBodyTop) * u / ts);
                     popupBody.enableWordWrapping = true;
                     popupBody.enableAutoSizing = true;
                     popupBody.fontSizeMax = (textBase > 0f ? textBase : popupBody.fontSize) * 0.72f;
@@ -882,28 +891,37 @@ namespace UnknownsColdCase {
             }
             float cardW = Mathf.Min(7.2f, w * 1.7f), cardH = 1.25f;
             float left = top.x - cardW / 2f;
-            popupBack.transform.position = new Vector3(top.x, top.y, -60f);
-            popupBack.transform.localScale = new Vector3(cardW, cardH, 1f);
-            popupIcon.transform.position = new Vector3(left + 0.62f, top.y, -61f);
-            popupIcon.transform.localScale = Vector3.one * (0.95f / CookieWorldSize);
+            popupBack.transform.position = Fast.V3(top.x, top.y, -60f);
+            popupBack.transform.localScale = Fast.V3(cardW, cardH, 1f);
+            popupIcon.transform.position = Fast.V3(left + 0.62f, top.y, -61f);
+            iconScale = 0.95f / CookieWorldSize;
+            popupIcon.transform.localScale = Fast.V3(iconScale, iconScale, iconScale);
             if (popupText != null) {
-                popupText.transform.position = new Vector3(left + 1.25f, top.y, -61f);
-                popupText.transform.localScale = Vector3.one * 0.42f;
-                popupText.rectTransform.sizeDelta = new Vector2((cardW - 1.4f) / 0.42f, 3f);
+                popupText.transform.position = Fast.V3(left + 1.25f, top.y, -61f);
+                popupText.transform.localScale = Fast.One3 * 0.42f;
+                popupText.rectTransform.sizeDelta = Fast.V2((cardW - 1.4f) / 0.42f, 3f);
                 popupText.enableWordWrapping = true;
             }
         }
 
+        private static float popupShown = -1f;
         private static void TickPopup() {
-            if (popupRoot == null || !popupRoot.activeSelf) return;
-            float t = Time.time - popupAt;
-            if (t > PopupLife || WinterCookies.InMeeting()) { popupRoot.SetActive(false); return; }
+            if (!Fast.Alive(popupRoot) || !popupRoot.activeSelf) return;
+            float t = ColdCaseFrame.Now - popupAt;
+            if (t > PopupLife || ColdCaseFrame.Meeting) { popupRoot.SetActive(false); return; }
             float a = Mathf.Clamp01(t / 0.25f) * (1f - Mathf.Clamp01((t - (PopupLife - 0.8f)) / 0.8f));
-            LayoutPopup();
+            // the card hangs on the HUD and is laid out when its text changes; the timer only catches a new window size
+            bool laid = ColdCaseFrame.Now >= layoutNext;
+            if (laid) { layoutNext = ColdCaseFrame.Now + 0.2f; LayoutPopup(); }
             float pop = 1f + 0.12f * Mathf.Max(0f, 1f - t / 0.25f);
-            popupIcon.transform.localScale *= pop;
-            popupBack.color = popupPicture ? new Color(1f, 1f, 1f, a) : new Color(0.07f, 0.04f, 0.1f, 0.82f * a);
-            popupIcon.color = new Color(1f, 1f, 1f, a);
+            if (laid || pop != iconPop) {
+                iconPop = pop;
+                popupIcon.transform.localScale = Fast.V3(iconScale * pop, iconScale * pop, iconScale * pop);
+            }
+            if (a == popupShown) return;
+            popupShown = a;
+            popupBack.color = popupPicture ? Fast.Rgba(1f, 1f, 1f, a) : Fast.Rgba(0.07f, 0.04f, 0.1f, 0.82f * a);
+            popupIcon.color = Fast.Rgba(1f, 1f, 1f, a);
             if (popupText != null) popupText.alpha = a;
             if (popupBody != null) popupBody.alpha = a;
         }
@@ -916,7 +934,11 @@ namespace UnknownsColdCase {
             foreach (var a in mine) if (a.Fx == fx) return true;
             return false;
         }
-        private static ActiveCookie FirstFx(List<ActiveCookie> mine, CookieEffect fx) {
+        private static bool AnyoneHas(CookieEffect fx) {
+            foreach (var kv in WinterCookies.active) if (HasFx(kv.Value, fx)) return true;
+            return false;
+        }
+        internal static ActiveCookie FirstFx(List<ActiveCookie> mine, CookieEffect fx) {
             if (mine == null) return null;
             foreach (var a in mine) if (a.Fx == fx) return a;
             return null;
@@ -928,23 +950,31 @@ namespace UnknownsColdCase {
         private static readonly System.Text.StringBuilder statusSb = new System.Text.StringBuilder();
         private static float statusNext;
 
+        private static bool statusOn;
         private static void TickStatus(List<ActiveCookie> mine) {
-            if (mine == null || mine.Count == 0) { if (statusText != null) statusText.gameObject.SetActive(false); return; }
-            if (statusText == null) {
+            if (mine == null || mine.Count == 0) {
+                if (!statusOn) return;
+                statusOn = false;
+                statusNext = 0f;
+                if (Fast.Alive(statusText)) statusText.gameObject.SetActive(false);
+                return;
+            }
+            if (statusOn && ColdCaseFrame.Now < statusNext && Fast.Alive(statusText)) return;   // the seconds shown change four times a second at most
+            if (!Fast.Alive(statusText)) {
                 statusText = NewText("CookieStatus");
                 if (statusText == null) return;
                 statusText.alignment = TextAlignmentOptions.TopLeft;
-                statusText.rectTransform.pivot = new Vector2(0f, 1f);
-                statusText.rectTransform.sizeDelta = new Vector2(12f, 6f);
+                statusText.rectTransform.pivot = Fast.V2(0f, 1f);
+                statusText.rectTransform.sizeDelta = Fast.V2(12f, 6f);
             }
             var uiCam = UiCam();
-            if (uiCam == null) return;
-            var p = uiCam.ViewportToWorldPoint(new Vector3(0.012f, 0.6f, 10f));
-            statusText.transform.position = new Vector3(p.x, p.y, -55f);
-            statusText.transform.localScale = Vector3.one * 0.3f;
+            if (uiCam is null) return;
+            statusOn = true;
+            var p = uiCam.ViewportToWorldPoint(Fast.V3(0.012f, 0.6f, 10f));
+            statusText.transform.position = Fast.V3(p.x, p.y, -55f);
+            statusText.transform.localScale = Fast.One3 * 0.3f;
             statusText.gameObject.SetActive(true);
-            if (Time.time < statusNext) return;   // the seconds shown change four times a second at most
-            statusNext = Time.time + 0.25f;
+            statusNext = ColdCaseFrame.Now + 0.25f;
             var sb = statusSb;
             sb.Clear();
             bool de = WinterCookies.De();
@@ -955,7 +985,6 @@ namespace UnknownsColdCase {
             }
             string s = sb.ToString();
             if (statusText.text != s) statusText.text = s;
-            statusText.gameObject.SetActive(true);
         }
 
         // ---- Guiding Mint: TOR's edge arrow to the nearest body ----
@@ -975,13 +1004,13 @@ namespace UnknownsColdCase {
                 DeadBody best = null; float bd = float.MaxValue;
                 foreach (var b in UnityEngine.Object.FindObjectsOfType<DeadBody>()) {
                     if (b == null || b.Reported) continue;
-                    float d = Vector2.Distance(lp.GetTruePosition(), b.transform.position);
+                    float d = Fast.Dist(lp.GetTruePosition(), b.transform.position);
                     if (d < bd) { bd = d; best = b; }
                 }
                 if (best == null) { TickArrow(null); return; }
                 mintTarget = best.transform.position;
             }
-            if (mintArrow == null) mintArrow = new TheOtherRoles.Objects.Arrow(new Color(0.55f, 1f, 0.75f));
+            if (mintArrow == null) mintArrow = new TheOtherRoles.Objects.Arrow(Fast.Rgba(0.55f, 1f, 0.75f));
             mintArrow.Update(mintTarget);
             mintArrow.arrow.SetActive(true);
         }
@@ -990,6 +1019,7 @@ namespace UnknownsColdCase {
         private static readonly Dictionary<byte, SpriteRenderer> echoes = new();
         private static Material silhouetteMat;
         private static void TickEcho(PlayerControl lp) {
+            if (lp is null && echoes.Count == 0) return;
             var want = wantBuf; want.Clear();
             if (lp != null) {
                 try {
@@ -999,9 +1029,10 @@ namespace UnknownsColdCase {
                     }
                     float k = UiPerWorld();
                     float pulse = 0.5f + 0.15f * Mathf.Sin(Time.time * 6f);
-                    foreach (var p in PlayerControl.AllPlayerControls.ToArray()) {
-                        if (p == null || p == lp || !WinterCookies.IsAlive(p)) continue;
-                        if (Vector2.Distance(p.GetTruePosition(), lp.GetTruePosition()) > 6f) continue;
+                    var all = ColdCaseFrame.Players;
+                    for (int i = 0; i < ColdCaseFrame.PlayerCount; i++) {
+                        if (all[i].Me || !all[i].Alive || Fast.Dist(all[i].Pos, ColdCaseFrame.MePos) > 6f) continue;
+                        var p = all[i].Pc;
                         var body = p.cosmetics?.currentBodySprite?.BodySprite;
                         if (body == null || body.sprite == null) continue;
                         if (!ToUi(body.transform.position, out var ui)) continue;
@@ -1015,7 +1046,7 @@ namespace UnknownsColdCase {
                         sr.flipX = body.flipX;
                         sr.transform.position = ui;
                         sr.transform.localScale = body.transform.lossyScale * k;
-                        sr.color = silhouetteMat != null ? new Color(0.75f, 0.95f, 1f, pulse) : new Color(0.3f, 0.4f, 0.5f, pulse);
+                        sr.color = silhouetteMat != null ? Fast.Rgba(0.75f, 0.95f, 1f, pulse) : Fast.Rgba(0.3f, 0.4f, 0.5f, pulse);
                         sr.enabled = true;
                     }
                 } catch (Exception e) { ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} echo: {e.Message}"); }
@@ -1061,7 +1092,7 @@ namespace UnknownsColdCase {
                     blurRt = new RenderTexture(w, h, 16) { filterMode = FilterMode.Bilinear };
                     blurTex = new Texture2D(w, h, TextureFormat.RGB24, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                     blurTex.hideFlags |= HideFlags.HideAndDontSave;
-                    var spr = Sprite.Create(blurTex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), h / (uiCam.orthographicSize * 2f));
+                    var spr = Sprite.Create(blurTex, new Rect(0, 0, w, h), Fast.V2(0.5f, 0.5f), h / (uiCam.orthographicSize * 2f));
                     spr.hideFlags |= HideFlags.HideAndDontSave;
                     blurSpr = spr;
                     if (blurSr == null) blurSr = UiSr("CookieBlur", spr, -1000); else blurSr.sprite = spr;
@@ -1087,10 +1118,10 @@ namespace UnknownsColdCase {
                 }
                 var c = uiCam.transform.position;
                 float t = Time.time;
-                blurSr.transform.position = new Vector3(c.x, c.y, -40f);
-                blurSr.color = new Color(1f, 1f, 1f, 0.93f);
-                blurSr2.transform.position = new Vector3(c.x + 0.12f * Mathf.Sin(t * 1.9f), c.y + 0.07f * Mathf.Cos(t * 1.3f), -40.5f);
-                blurSr2.color = new Color(1f, 1f, 1f, 0.4f);
+                blurSr.transform.position = Fast.V3(c.x, c.y, -40f);
+                blurSr.color = Fast.Rgba(1f, 1f, 1f, 0.93f);
+                blurSr2.transform.position = Fast.V3(c.x + 0.12f * Mathf.Sin(t * 1.9f), c.y + 0.07f * Mathf.Cos(t * 1.3f), -40.5f);
+                blurSr2.color = Fast.Rgba(1f, 1f, 1f, 0.4f);
             } catch (Exception e) {
                 blurFailed = true;
                 ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} blur failed: {e.Message}");
@@ -1100,6 +1131,7 @@ namespace UnknownsColdCase {
         // ---- Nausea: the main camera rolls slowly ----
         private static bool swaying;
         private static void TickSway(bool want) {
+            if (!want && !swaying) return;
             var main = Camera.main;
             if (main == null) return;
             if (!want) {
@@ -1108,7 +1140,7 @@ namespace UnknownsColdCase {
             }
             swaying = true;
             float t = Time.time;
-            main.transform.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(t * 1.3f) + 2f * Mathf.Sin(t * 3.1f));
+            main.transform.localRotation = Fast.RotZ(6f * Mathf.Sin(t * 1.3f) + 2f * Mathf.Sin(t * 3.1f));
         }
 
         // ---- Earmuffs ----
@@ -1136,6 +1168,7 @@ namespace UnknownsColdCase {
         private static SpriteRenderer fakeSr;
         private static ActiveCookie fake;
         private static float fakeBeep;
+        private static bool fakeOn;
         internal static string FakeTaskLine() {
             if (fake == null || WinterCookies.InMeeting()) return null;
             float since = Time.time - fake.Started;
@@ -1152,12 +1185,14 @@ namespace UnknownsColdCase {
 
         private static void TickFake(ActiveCookie a) {
             fake = a;
+            if (a == null && !fakeOn) return;
             bool red = a != null && (a.P1 == 0 || a.P1 == 2) && Time.time - a.Started >= 2f;
-            if (!red) { if (fakeSr != null) fakeSr.enabled = false; return; }
+            fakeOn = red;
+            if (!red) { if (Fast.Alive(fakeSr)) fakeSr.enabled = false; return; }
             if (fakeSr == null) fakeSr = UiSr("CookieFakeAlarm", Pixel(), 150);
             Cover(fakeSr, -48f);
             float s = Mathf.Sin((Time.time - a.Started) * Mathf.PI);
-            fakeSr.color = new Color(1f, 0f, 0f, (ColdCasePlugin.Calm ? 0.1f : 0.28f) * s * s);
+            fakeSr.color = Fast.Rgba(1f, 0f, 0f, (ColdCasePlugin.Calm ? 0.1f : 0.28f) * s * s);
             fakeSr.enabled = true;
             if (Time.time >= fakeBeep) { fakeBeep = Time.time + 1f; Play(Alarm(), 0.55f, 0f); }
         }
@@ -1168,7 +1203,7 @@ namespace UnknownsColdCase {
         private static Color flashColor;
         internal static void ShieldFlash(CookieEffect fx) {
             flashAt = Time.time;
-            flashColor = fx == CookieEffect.StaleStollen ? new Color(1f, 0.85f, 0.4f) : new Color(0.7f, 0.85f, 1f);
+            flashColor = fx == CookieEffect.StaleStollen ? Fast.Rgba(1f, 0.85f, 0.4f) : Fast.Rgba(0.7f, 0.85f, 1f);
             try {
                 ShowPopup(0, WinterCookies.De() ? "Gerettet" : "Saved", fx, fx, false, byte.MaxValue,
                     WinterCookies.De() ? "Ein Kill gegen dich ist gescheitert." : "A kill on you just failed.");
@@ -1178,36 +1213,47 @@ namespace UnknownsColdCase {
                     WinterCookies.De() ? "Ein Kill gegen dich ist gescheitert." : "A kill on you just failed.");
             } catch { }
         }
+        private static bool flashOn;
+        private static void FlashOff() {
+            if (!flashOn) return;
+            flashOn = false;
+            if (Fast.Alive(flashSr)) flashSr.enabled = false;
+        }
         private static void TickFlash() {
-            float t = Time.time - flashAt;
-            if (t > 0.9f) { if (flashSr != null) flashSr.enabled = false; return; }
+            float t = ColdCaseFrame.Now - flashAt;
+            if (t > 0.9f) { FlashOff(); return; }
+            flashOn = true;
             if (flashSr == null) flashSr = UiSr("CookieFlash", Pixel(), 160);
             Cover(flashSr, -49f);
-            flashSr.color = new Color(flashColor.r, flashColor.g, flashColor.b, (ColdCasePlugin.Calm ? 0.12f : 0.45f) * (1f - t / 0.9f));
+            flashSr.color = Fast.Rgba(flashColor.r, flashColor.g, flashColor.b, (ColdCasePlugin.Calm ? 0.12f : 0.45f) * (1f - t / 0.9f));
             flashSr.enabled = true;
         }
 
         // ---- Glowing (every client): a soft halo above the shadow, within normal sight of the viewer ----
         private static readonly Dictionary<byte, SpriteRenderer> glows = new();
         private static void TickGlow(bool hide, bool destroy = false) {
+            if (glows.Count == 0 && (hide || !AnyoneHas(CookieEffect.Glowing))) return;
             var want = wantBuf; want.Clear();
-            var lp = PlayerControl.LocalPlayer;
-            if (!hide && lp != null) {
+            if (!hide && ColdCaseFrame.Me is not null) {
                 float reach = 6f;
                 try { reach = Mathf.Max(4f, ShipStatus.Instance.MaxLightRadius * GameOptionsManager.Instance.currentNormalGameOptions.CrewLightMod * 1.2f); } catch { }
                 float k = UiPerWorld();
                 foreach (var kv in WinterCookies.active) {
-                    if (!kv.Value.Any(a => a.Fx == CookieEffect.Glowing)) continue;
-                    var p = Helpers.playerById(kv.Key);
-                    if (!WinterCookies.IsAlive(p) || p.inVent) continue;
-                    if (p != lp && Vector2.Distance(p.GetTruePosition(), lp.GetTruePosition()) > reach) continue;
-                    if (!ToUi((Vector3)p.GetTruePosition() + new Vector3(0f, 0.3f, 0f), out var ui)) continue;
+                    if (!HasFx(kv.Value, CookieEffect.Glowing)) continue;
+                    ref readonly var p = ref ColdCaseFrame.Find(kv.Key);
+                    if (!p.Alive || p.InVent) continue;
+                    if (!p.Me && Fast.Dist(p.Pos, ColdCaseFrame.MePos) > reach) continue;
+                    if (!ToUi(Fast.V3(p.Pos.x, p.Pos.y + 0.3f, 0f), out var ui)) continue;
                     want.Add(kv.Key);
-                    if (!glows.TryGetValue(kv.Key, out var sr) || sr == null) { sr = UiSr("glow" + kv.Key, Glow(), 185); glows[kv.Key] = sr; }
-                    float pulse = 1f + 0.08f * Mathf.Sin(Time.time * 3f + kv.Key);
-                    sr.transform.position = ui + new Vector3(0f, 0f, 0.5f);
-                    sr.transform.localScale = Vector3.one * 1.9f * k * pulse;
-                    sr.color = new Color(0.75f, 1f, 0.45f, 0.32f);
+                    if (!glows.TryGetValue(kv.Key, out var sr) || !Fast.Alive(sr)) {
+                        sr = UiSr("glow" + kv.Key, Glow(), 185);
+                        sr.color = Fast.Rgba(0.75f, 1f, 0.45f, 0.32f);
+                        glows[kv.Key] = sr;
+                    }
+                    float s = 1.9f * k * (1f + 0.08f * Mathf.Sin(ColdCaseFrame.Now * 3f + kv.Key));
+                    var tr = sr.transform;
+                    tr.position = Fast.V3(ui.x, ui.y, ui.z + 0.5f);
+                    tr.localScale = Fast.V3(s, s, s);
                     sr.enabled = true;
                 }
             }
@@ -1221,14 +1267,15 @@ namespace UnknownsColdCase {
         // ---- Crow Company (every client): three crows circling over the eater, world layer ----
         private static readonly Dictionary<byte, SpriteRenderer[]> crows = new();
         private static void TickCrows(bool hide, bool destroy = false) {
+            if (crows.Count == 0 && (hide || !AnyoneHas(CookieEffect.CrowCompany))) return;
             var want = wantBuf; want.Clear();
             if (!hide) {
                 foreach (var kv in WinterCookies.active) {
-                    if (!kv.Value.Any(a => a.Fx == CookieEffect.CrowCompany)) continue;
-                    var p = Helpers.playerById(kv.Key);
-                    if (!WinterCookies.IsAlive(p)) continue;
+                    if (!HasFx(kv.Value, CookieEffect.CrowCompany)) continue;
+                    ref readonly var p = ref ColdCaseFrame.Find(kv.Key);
+                    if (!p.Alive) continue;
                     want.Add(kv.Key);
-                    if (!crows.TryGetValue(kv.Key, out var srs) || srs == null || srs[0] == null) {
+                    if (!crows.TryGetValue(kv.Key, out var srs) || srs == null || !Fast.Alive(srs[0])) {
                         srs = new SpriteRenderer[3];
                         for (int i = 0; i < 3; i++) {
                             var go = new GameObject("crow") { layer = 11 };
@@ -1236,19 +1283,16 @@ namespace UnknownsColdCase {
                         }
                         crows[kv.Key] = srs;
                     }
-                    var c = (Vector3)p.GetTruePosition();
-                    float t = Time.time;
+                    var c = p.Pos;
+                    float t = ColdCaseFrame.Now, z = p.Pc.transform.position.z - 0.5f;
                     for (int i = 0; i < 3; i++) {
                         float ang = t * 1.8f + i * (Mathf.PI * 2f / 3f);
                         float r = 0.62f + 0.08f * Mathf.Sin(t * 2.3f + i);
-                        var pos = c + new Vector3(Mathf.Cos(ang) * r, 1.05f + Mathf.Sin(ang) * r * 0.35f + 0.06f * Mathf.Sin(t * 5f + i), 0f);
-                        pos.z = p.transform.position.z - 0.5f;
                         var sr = srs[i];
-                        sr.transform.position = pos;
+                        sr.transform.position = Fast.V3(c.x + Mathf.Cos(ang) * r, c.y + 1.05f + Mathf.Sin(ang) * r * 0.35f + 0.06f * Mathf.Sin(t * 5f + i), z);
                         sr.sprite = Crow(((int)(t * 7f) + i) & 1);
                         sr.flipX = Mathf.Sin(ang) > 0f;       // nose along the flight direction
-                        sr.color = Color.white;
-                        sr.enabled = !p.inVent;
+                        sr.enabled = !p.InVent;
                     }
                 }
             }
@@ -1263,8 +1307,8 @@ namespace UnknownsColdCase {
         // ---- Hiccups (every client): a hic every 8 s, loud for the eater, by distance and side for the others ----
         private static void TickHiccups(PlayerControl lp) {
             foreach (var kv in WinterCookies.active) {
-                var a = kv.Value.FirstOrDefault(x => x.Fx == CookieEffect.Hiccups);
-                if (a == null || Time.time < a.Next) continue;
+                var a = FirstFx(kv.Value, CookieEffect.Hiccups);
+                if (a == null || ColdCaseFrame.Now < a.Next) continue;
                 a.Next = Time.time + 8f;
                 var p = Helpers.playerById(kv.Key);
                 if (!WinterCookies.IsAlive(p)) continue;
@@ -1298,7 +1342,7 @@ namespace UnknownsColdCase {
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f((float)i / rate, len), -1f, 1f);
             var clip = AudioClip.Create(name, n, 1, rate, false);
-            clip.SetData(data, 0);
+            Fast.Samples(clip, data);
             clip.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return clip;
         }
@@ -1361,17 +1405,20 @@ namespace UnknownsColdCase {
         internal static float IconWidth => iconWidth > 0f ? iconWidth : 1f;
 
         internal static void Tick() {
-            var hud = HudManager.InstanceExists ? HudManager.Instance : null;
-            var ub = hud != null ? hud.UseButton : null;
-            var lp = PlayerControl.LocalPlayer;
+            if (WinterCookies.cookies.Count == 0 && !CookieCabinets.Any) { Release(); return; }
+            var hud = ColdCaseFrame.Hud;
+            var ub = hud is null ? null : hud.UseButton;
+            var lp = ColdCaseFrame.Me;
             WinterCookies.Cookie c = null;
             CookieCabinets.Cabinet cab = null;
-            if (ub != null && WinterCookies.IsAlive(lp) && lp.CanMove && !lp.inVent && Minigame.Instance == null && ub.currentTarget == null
-                && !CookieCabinets.AtlasOwnsUse()) {
-                c = WinterCookies.NearestCookie(lp, out float d);
+            // the distances first: they cost nothing, the questions to the game do
+            if (!ColdCaseFrame.MeDead) {
+                c = WinterCookies.NearestCookie(ColdCaseFrame.MePos, out float d);
                 if (c != null && d > WinterCookies.Range()) c = null;
-                if (c == null) cab = CookieCabinets.Target(lp);
+                if (c == null) cab = CookieCabinets.Target(ColdCaseFrame.MePos);
             }
+            if ((c != null || cab != null) && !(Fast.Alive(ub) && WinterCookies.IsAlive(lp) && lp.CanMove && !lp.inVent && !Fast.Alive(Minigame.Instance)
+                && ub.currentTarget is null && !CookieCabinets.AtlasOwnsUse())) { c = null; cab = null; }
             CookieCabinets.TickSearch(lp, ub, cab);
             if (c == null && cab == null) { Release(); return; }
             try {
@@ -1386,24 +1433,31 @@ namespace UnknownsColdCase {
                 owned = true;
                 current = c;
                 currentCab = cab;
-                Paint(ub);
+                // LatePaint puts sprite and label on the button at the end of this same HudManager.Update
                 if (c != null && Input.GetKeyDown(KeyCode.E) && KeyboardFree()) OnClick();
             } catch (Exception e) { ColdCasePlugin.Logger?.LogWarning($"{WinterCookies.LogPrefix} use button: {e.Message}"); }
         }
 
         // Sprite and label again at the very end of HudManager.Update: other postfixes in the same frame (and the
         // vanilla target refresh) set the button back to USE, which left the cookie offering "USE" now and then.
+        // Setting a label turns the word into a fresh Il2Cpp string: only when somebody else changed it.
+        private static void Look(ActionButton ub, Sprite s, string word) {
+            var g = ub.graphic;
+            if (Fast.Alive(g)) g.sprite = s;
+            var l = ub.buttonLabelText;
+            if (Fast.Alive(l) && l.text != word) l.text = word;
+        }
+
         private static void Paint(ActionButton ub) {
             if (currentCab != null) {
-                if (ub.graphic != null) ub.graphic.sprite = CookieCabinets.SearchIcon();
-                if (ub.buttonLabelText != null) ub.buttonLabelText.text = WinterCookies.De() ? "DURCHSUCHEN" : "SEARCH";
+                Look(ub, CookieCabinets.SearchIcon(), WinterCookies.De() ? "DURCHSUCHEN" : "SEARCH");
                 try { ub.SetCooldownFill(CookieCabinets.Searching ? 1f - CookieCabinets.Progress : 0f); } catch { }
                 return;
             }
             if (current == null) return;
-            if (ub.graphic != null) ub.graphic.sprite = Icon(current.Kind);
-            bool take = CookiePlus.BagOn() && PlayerControl.LocalPlayer != null && CookiePlus.BagCount(PlayerControl.LocalPlayer.PlayerId) < CookiePlus.BagSize;
-            if (ub.buttonLabelText != null) ub.buttonLabelText.text = take ? (WinterCookies.De() ? "NEHMEN" : "TAKE") : (WinterCookies.De() ? "ESSEN" : "EAT");
+            var lp = CookiePlus.BagOn() ? PlayerControl.LocalPlayer : null;
+            bool take = Fast.Alive(lp) && CookiePlus.BagCount(lp.PlayerId) < CookiePlus.BagSize;
+            Look(ub, Icon(current.Kind), take ? (WinterCookies.De() ? "NEHMEN" : "TAKE") : (WinterCookies.De() ? "ESSEN" : "EAT"));
         }
 
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
@@ -1450,7 +1504,7 @@ namespace UnknownsColdCase {
             var tex = CookieFx.KindTexture(kind);
             // the pictures carry margin and shadow: let them fill a little more of the button
             float fill = CookieFx.KindIsPicture(kind) ? 1.05f : 0.85f;
-            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width / (w * fill));
+            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Fast.V2(0.5f, 0.5f), tex.width / (w * fill));
             s.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             icons[kind] = s;
             return s;
@@ -1485,16 +1539,19 @@ namespace UnknownsColdCase {
         // TOR patches PlayerControl.FixedUpdate itself, so no Il2Cpp dedup risk here
         [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.FixedUpdate))]
         private static class AfterPhysics {
+            private static UseButton useButton;
             private static void Postfix(PlayerControl __instance) {
                 try {
-                    if (!__instance.AmOwner || !HudManager.InstanceExists) return;
-                    var hud = HudManager.Instance;
+                    if (!ColdCaseFrame.IsMe(__instance)) return;
+                    var hud = ColdCaseFrame.Hud;
+                    if (hud is null) return;
                     // 06.11. (User: "man muss erst den Pet-Knopf druecken, um Suessigkeiten aufzuheben"): while the pet
                     // button shows, the game never calls UseButton.SetTarget, so the Use button kept its last target (a
                     // console from before, the lobby laptop) and every offer here saw "the game has a target" until a pet
                     // flipped the swap once. Clear it the way the game does every step for players without a pet.
-                    var ub = hud.UseButton;
-                    if (ub != null && __instance.CanMove && __instance.closest == null && ub.currentTarget != null) ub.SetTarget(null);
+                    if (!Fast.Alive(useButton)) useButton = hud.UseButton;
+                    var ub = useButton;
+                    if (Fast.Alive(ub) && ub.currentTarget is not null && __instance.CanMove && __instance.closest is null) ub.SetTarget(null);
                     if (CookieUse.Owned) Take(hud);
                 } catch { }
             }
