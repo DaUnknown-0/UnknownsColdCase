@@ -76,12 +76,12 @@ namespace UnknownsColdCase {
         internal static void Tick(float dt) {
             // the warning uses the cookie hint; with the cookies off nobody else places it on screen or hides it
             if (!WinterCookies.Running()) CookieFx.TickHintOnly();
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (Active || canMoveSince >= 0f) { Calm(); canMoveSince = -1f; doneThisStretch = false; }
                 View(dt);
                 return;
             }
-            bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+            bool meeting = ColdCaseFrame.Meeting;
             if (meeting) {
                 // a meeting ends the storm everywhere; the next stretch of the round gets a new roll
                 if (Active) Calm();
@@ -90,7 +90,7 @@ namespace UnknownsColdCase {
                 View(dt);
                 return;
             }
-            if (AmHost() && !DiagNoHost) HostTick();
+            if ((ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) && !DiagNoHost) HostTick();
             Step();
             View(dt);
         }
@@ -101,9 +101,9 @@ namespace UnknownsColdCase {
                 canMoveSince = -1f;
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
             if (canMoveSince < 0f) {
-                if (lp == null || !lp.CanMove) return;
+                var lp = ColdCaseFrame.Me;
+                if (lp is null || !lp.CanMove) return;
                 canMoveSince = Time.time;
                 plannedIn = DiagPlanIn >= 0f ? DiagPlanIn : EarliestIn + (float)rnd.NextDouble() * (LatestIn - EarliestIn);
                 doneThisStretch = false;
@@ -153,7 +153,7 @@ namespace UnknownsColdCase {
             startAt = Time.time;
             length = secs;
             float a = angleDeg * Mathf.Deg2Rad;
-            wind = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            wind = Fast.V2(Mathf.Cos(a), Mathf.Sin(a));
             warned = false;
             Started++;
         }
@@ -184,10 +184,13 @@ namespace UnknownsColdCase {
             [HarmonyPriority(Priority.Low)]
             public static void Postfix(PlayerPhysics __instance) {
                 try {
-                    if (strength <= 0f || __instance == null || !__instance.AmOwner || __instance.body == null) return;
-                    var pc = __instance.myPlayer;
-                    if (pc == null || pc.Data == null || pc.Data.IsDead || !pc.CanMove || pc.inVent) return;
-                    __instance.body.velocity += wind * (WindSpeed * strength);
+                    if (strength <= 0f || !Fast.Alive(__instance) || !__instance.AmOwner) return;
+                    var body = __instance.body; var pc = __instance.myPlayer;
+                    if (!Fast.Alive(body) || !Fast.Alive(pc)) return;
+                    var data = pc.Data;
+                    if (!Fast.Alive(data) || data.IsDead || !pc.CanMove || pc.inVent) return;
+                    var v = body.velocity;
+                    body.velocity = Fast.V2(v.x + wind.x * WindSpeed * strength, v.y + wind.y * WindSpeed * strength);
                 } catch { }
             }
         }
@@ -206,39 +209,48 @@ namespace UnknownsColdCase {
 
         private static GameObject root;
         private static SpriteRenderer hazeSr;
-        private static readonly List<(Transform T, SpriteRenderer Sr, float Speed, float Phase)> Streaks = new();
+        private struct StreakView { public Transform T; public SpriteRenderer Sr; public float Speed, Phase, X, Y; }
+        private static readonly StreakView[] Streaks = new StreakView[StreakCount];
+        // what the pictures show now, so that only the places are written every frame
+        private static float shownStrength, shownRot, shownW, shownH;
         private const int StreakCount = 120;
         private static Sprite hazeSprite, streakSprite;
 
         private static void View(float dt) {
-            if (strength <= 0.001f || MeetingHud.Instance != null) {
-                if (root != null && root.activeSelf) root.SetActive(false);
+            if (strength <= 0.001f || ColdCaseFrame.MeetingHudOpen) {
+                if (Fast.Alive(root) && root.activeSelf) root.SetActive(false);
                 return;
             }
-            var cam = Camera.main;
-            if (cam == null) return;
+            var cam = ColdCaseFrame.Cam;
+            if (cam is null) return;
             Vector3 c = cam.transform.position;
             float halfH = cam.orthographicSize, halfW = halfH * cam.aspect;
             float z = TopZ() - 0.03f;
-            if (root == null) Build(c, halfW, halfH, z);
+            if (!Fast.Alive(root)) Build(c, halfW, halfH, z);
             if (!root.activeSelf) root.SetActive(true);
-            hazeSr.transform.position = new Vector3(c.x, c.y, z + 0.01f);
-            hazeSr.transform.localScale = new Vector3(halfW * 2f / 3.2f * 1.08f, halfH * 2f / 1.8f * 1.08f, 1f);
-            hazeSr.color = new Color(1f, 1f, 1f, 0.7f * strength);
-            float now = Time.time;
+            var haze = hazeSr.transform;
+            haze.position = Fast.V3(c.x, c.y, z + 0.01f);
+            if (halfW != shownW || halfH != shownH) {
+                shownW = halfW; shownH = halfH;
+                haze.localScale = Fast.V3(halfW * 2f / 3.2f * 1.08f, halfH * 2f / 1.8f * 1.08f, 1f);
+            }
+            float now = ColdCaseFrame.Now;
             float rot = Mathf.Atan2(wind.y, wind.x) * Mathf.Rad2Deg;
-            foreach (var (t, sr, speed, phase) in Streaks) {
-                if (t == null) continue;
-                var p = t.position;
-                p += (Vector3)(wind * speed * dt);
-                p.y += Mathf.Sin(now * 3f + phase) * 0.4f * dt;
-                if (p.x < c.x - halfW - 0.5f) p.x += 2f * halfW + 1f;
-                if (p.x > c.x + halfW + 0.5f) p.x -= 2f * halfW + 1f;
-                if (p.y < c.y - halfH - 0.5f) p.y += 2f * halfH + 1f;
-                if (p.y > c.y + halfH + 0.5f) p.y -= 2f * halfH + 1f;
-                t.position = new Vector3(p.x, p.y, z);
-                t.eulerAngles = new Vector3(0f, 0f, rot);
-                sr.color = new Color(1f, 1f, 1f, 0.8f * strength);
+            bool turn = rot != shownRot, fade = strength != shownStrength;
+            shownRot = rot; shownStrength = strength;
+            if (fade) hazeSr.color = Fast.Rgba(1f, 1f, 1f, 0.7f * strength);
+            var tone = Fast.Rgba(1f, 1f, 1f, 0.8f * strength);
+            for (int i = 0; i < Streaks.Length; i++) {
+                ref var s = ref Streaks[i];
+                s.X += wind.x * s.Speed * dt;
+                s.Y += wind.y * s.Speed * dt + Mathf.Sin(now * 3f + s.Phase) * 0.4f * dt;
+                if (s.X < c.x - halfW - 0.5f) s.X += 2f * halfW + 1f;
+                if (s.X > c.x + halfW + 0.5f) s.X -= 2f * halfW + 1f;
+                if (s.Y < c.y - halfH - 0.5f) s.Y += 2f * halfH + 1f;
+                if (s.Y > c.y + halfH + 0.5f) s.Y -= 2f * halfH + 1f;
+                s.T.localPosition = Fast.V3(s.X, s.Y, z);             // the root lies on the origin
+                if (turn) s.T.localRotation = Fast.RotZ(rot);
+                if (fade) s.Sr.color = tone;
             }
         }
 
@@ -253,9 +265,12 @@ namespace UnknownsColdCase {
                 sr.sortingOrder = 31;
                 float s = UnityEngine.Random.Range(0.7f, 1.5f);
                 sr.transform.localScale = new Vector3(s, s, 1f);
-                sr.transform.position = new Vector3(c.x + UnityEngine.Random.Range(-halfW, halfW), c.y + UnityEngine.Random.Range(-halfH, halfH), z);
-                Streaks.Add((sr.transform, sr, UnityEngine.Random.Range(6f, 11f), UnityEngine.Random.Range(0f, 6.28f)));
+                Streaks[i] = new StreakView {
+                    T = sr.transform, Sr = sr, X = c.x + UnityEngine.Random.Range(-halfW, halfW), Y = c.y + UnityEngine.Random.Range(-halfH, halfH),
+                    Speed = UnityEngine.Random.Range(6f, 11f), Phase = UnityEngine.Random.Range(0f, 6.28f),
+                };
             }
+            shownStrength = shownRot = shownW = shownH = float.NaN;           // nothing written yet
         }
 
         private static SpriteRenderer Make(string name, Sprite s) {
@@ -283,8 +298,8 @@ namespace UnknownsColdCase {
         private static Sprite Streak() {
             if (streakSprite != null) return streakSprite;
             var c = new WinterCanvas(0.6f, 0.14f, 100f, 0.3f, 0.07f);
-            c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.24f, 0f, 0.24f, 0f, 0.014f), Color.white, 0.03f);
-            c.Fill((x, y) => WinterCanvas.Circle(x, y, 0.22f, 0f, 0.03f), Color.white, 0.02f);
+            c.Fill((x, y) => WinterCanvas.Capsule(x, y, -0.24f, 0f, 0.24f, 0f, 0.014f), Fast.White, 0.03f);
+            c.Fill((x, y) => WinterCanvas.Circle(x, y, 0.22f, 0f, 0.03f), Fast.White, 0.02f);
             return streakSprite = c.ToSprite("cc_blizzard_streak");
         }
 

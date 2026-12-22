@@ -67,26 +67,26 @@ namespace UnknownsColdCase {
         }
 
         internal static bool FreePlay() {
-            try { return AmongUsClient.Instance != null && AmongUsClient.Instance.NetworkMode == NetworkModes.FreePlay; } catch { return false; }
+            try { var ac = AmongUsClient.Instance; return Fast.Alive(ac) && ac.NetworkMode == NetworkModes.FreePlay; } catch { return false; }
         }
 
         /// <summary>A round is running (ship exists, the game has started) and no meeting or exile scene covers it.</summary>
         internal static bool InRound() {
             try {
                 var ac = AmongUsClient.Instance;
-                return ShipStatus.Instance != null && ac != null && PlayerControl.LocalPlayer != null
-                    && (ac.GameState == InnerNet.InnerNetClient.GameStates.Started || FreePlay());
+                return Fast.Alive(ShipStatus.Instance) && Fast.Alive(ac) && Fast.Alive(PlayerControl.LocalPlayer)
+                    && (ac.GameState == InnerNet.InnerNetClient.GameStates.Started || ac.NetworkMode == NetworkModes.FreePlay);
             } catch { return false; }
         }
 
         internal static bool InLobby() {
-            try { return LobbyBehaviour.Instance != null && ShipStatus.Instance == null && PlayerControl.LocalPlayer != null; } catch { return false; }
+            try { return Fast.Alive(LobbyBehaviour.Instance) && !Fast.Alive(ShipStatus.Instance) && Fast.Alive(PlayerControl.LocalPlayer); } catch { return false; }
         }
 
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
         static class TickPatch {
             static void Postfix() {
-                float dt = Time.deltaTime;
+                float dt = ColdCaseFrame.Dt;
                 try { WinterSnowmen.Tick(dt); } catch (Exception e) { LogOnce("snowmen", e); }
                 try { WinterSnowballs.Tick(dt); } catch (Exception e) { LogOnce("snowballs", e); }
                 try { WinterFootprints.Tick(dt); } catch (Exception e) { LogOnce("footprints", e); }
@@ -234,11 +234,11 @@ namespace UnknownsColdCase {
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = name };
             var px = new Color32[W * H];
             for (int i = 0; i < px.Length; i++)
-                px[i] = new Color32((byte)(Mathf.Clamp01(_r[i]) * 255f), (byte)(Mathf.Clamp01(_g[i]) * 255f), (byte)(Mathf.Clamp01(_b[i]) * 255f), (byte)(Mathf.Clamp01(_a[i]) * 255f));
-            tex.SetPixels32(px);
+                px[i] = Fast.C32((byte)(Mathf.Clamp01(_r[i]) * 255f), (byte)(Mathf.Clamp01(_g[i]) * 255f), (byte)(Mathf.Clamp01(_b[i]) * 255f), (byte)(Mathf.Clamp01(_a[i]) * 255f));
+            Fast.Pixels(tex, px);
             tex.Apply(false, true);
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-            var s = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(Ox * Ppu / W, Oy * Ppu / H), Ppu);
+            var s = Sprite.Create(tex, new Rect(0, 0, W, H), Fast.V2(Ox * Ppu / W, Oy * Ppu / H), Ppu);
             s.name = name;
             s.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return s;

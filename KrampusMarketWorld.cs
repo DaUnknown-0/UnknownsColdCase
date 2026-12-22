@@ -35,14 +35,25 @@ internal sealed class KrampusMarketWorld : IAtlasMapWorld
 
     public void OnBuilt(Transform worldRoot) { }
     public float VisionFactor(Vector2 pos) => 1f;
-    public void OnDestroy() { _active = false; }
+    public void OnDestroy() { _active = false; _ship = null; _switches = null; }
 
-    private static SwitchSystem Switches()
+    private ShipStatus _ship;
+    private SwitchSystem _switches;
+
+    /// <summary>Schaltersystem der Karte, einmal je Schiff gesucht.</summary>
+    private SwitchSystem Switches()
+    {
+        var now = ShipStatus.Instance;
+        if (!Fast.Alive(now)) return null;
+        if (_switches == null || !Fast.Alive(_ship) || _ship.Pointer != now.Pointer) { _ship = now; _switches = FindSwitches(now); }
+        return _switches;
+    }
+
+    private static SwitchSystem FindSwitches(ShipStatus ship)
     {
         try
         {
-            var ship = ShipStatus.Instance;
-            if (ship == null || !ship.Systems.ContainsKey(SystemTypes.Electrical)) return null;
+            if (!ship.Systems.ContainsKey(SystemTypes.Electrical)) return null;
             return ship.Systems[SystemTypes.Electrical].TryCast<SwitchSystem>();
         }
         catch { return null; }
@@ -134,7 +145,7 @@ internal sealed class KrampusMarketWorld : IAtlasMapWorld
         if (peak > 0f) for (int i = 0; i < n; i++) s[i] *= 0.8f / peak;
         var clip = AudioClip.Create("coldcase_krampus_bell", n, 1, Rate, false);
         clip.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-        clip.SetData(s, 0);
+        Fast.Samples(clip, s);
         return clip;
     }
 }

@@ -9,7 +9,9 @@
 // In der DLL bleiben map.json, Kartenknopf und -symbol je Karte und das Menuesymbol der Plaetzchen. Ablauf:
 //   - Start (aus Load, vor PatchAll): Pakete, deren Groesse und Zeitstempel zum zuletzt bestaetigten Stand passen
 //     (verified.txt), gelten sofort als da; damit stehen Kostueme und Karten beim normalen Start ohne Warten bereit.
-//     Danach prueft ein Hintergrund-Task jedes Paket voll (SHA-256); was fehlt oder abweicht, wird geladen.
+//     Danach prueft ein Hintergrund-Task alles Uebrige voll (SHA-256); was fehlt oder abweicht, wird geladen. Auch die
+//     bestaetigten Pakete werden voll geprueft, wenn das zuletzt vor mehr als sieben Tagen geschah (Zeile "#full" in
+//     verified.txt); vorher las jeder Start rund 110 MB von der Platte, waehrend das Spiel selbst laedt.
 //   - Download: raw.githubusercontent.com am Katalog-Tag, anonym (klappt, sobald das Repo oeffentlich ist), im
 //     Hintergrund, vier gleichzeitig, Wiederholung mit Pause. Antwortet das Repo mit 401/403/404 (privat oder noch
 //     nicht angelegt), schreibt der Store EINE Zeile ins Log und versucht es erst beim naechsten Start wieder; die
@@ -82,6 +84,10 @@ internal static class ColdCaseAssets
     private static volatile bool _saving;
     private static bool _verifying, _verified, _unavailable, _stampsDirty, _cleaned, _gaveUpLogged;
     private static int _active, _loaded;
+    private const string FullMark = "#full";
+    private static readonly TimeSpan FullEvery = TimeSpan.FromDays(7);
+    private static long _fullTicks;                                     // letzte vollstaendige Pruefung (UTC)
+    private static long _nextTick;                                      // Environment.TickCount64
 
     private static void Log(string s) => ColdCasePlugin.Logger?.LogInfo($"{LogPrefix} {s}");
     private static void Warn(string s) => ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} {s}");
@@ -321,6 +327,7 @@ internal static class ColdCaseAssets
             foreach (var line in File.ReadAllLines(path))
             {
                 var p = line.Split('\t');
+                if (p.Length == 2 && p[0] == FullMark) { long.TryParse(p[1], out _fullTicks); continue; }
                 if (p.Length != 4 || !ByName.TryGetValue(p[0], out var e) || p[3] != e.Sha256) continue;
                 if (!long.TryParse(p[1], out long len) || !long.TryParse(p[2], out long ticks) || len != e.Size) continue;
                 var fi = new FileInfo(e.File);
@@ -341,6 +348,7 @@ internal static class ColdCaseAssets
         {
             List<string> lines;
             lock (Gate) lines = Entries.Where(e => e.OkLength > 0).Select(e => $"{e.Name}\t{e.OkLength}\t{e.OkTicks}\t{e.Sha256}").ToList();
+            lines.Add($"{FullMark}\t{_fullTicks}");
             string path = PathOf(StampFile), tmp = path + ".part";
             File.WriteAllLines(tmp, lines);
             File.Move(tmp, path, true);
@@ -355,16 +363,28 @@ internal static class ColdCaseAssets
         Task.Run(() =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var bad = Snapshot().Where(e => !Check(e)).Select(e => e.Name).ToList();
-            return (bad, sw.ElapsedMilliseconds);
+            long age = DateTime.UtcNow.Ticks - _fullTicks;
+            bool full = age < 0 || age > FullEvery.Ticks;
+            var bad = new List<string>();
+            int hashed = 0;
+            foreach (var e in Snapshot())
+            {
+                bool known;
+                lock (Gate) known = e.OkLength > 0;
+                if (known && !full) continue;
+                hashed++;
+                if (!Check(e)) bad.Add(e.Name);
+            }
+            if (full && bad.Count == 0) _fullTicks = DateTime.UtcNow.Ticks;
+            if (hashed > 0) _stampsDirty = true;
+            return (bad, hashed, sw.ElapsedMilliseconds);
         }).ContinueWith(t =>
         {
             _verifying = false;
             _verified = true;
-            _stampsDirty = true;
             if (t.IsFaulted) { Warn($"check failed: {t.Exception?.GetBaseException().Message}"); return; }
-            var (bad, ms) = t.Result;
-            if (bad.Count == 0) Log($"all {Total} packages present and verified ({ms} ms)");
+            var (bad, hashed, ms) = t.Result;
+            if (bad.Count == 0) Log($"all {Total} packages present, {hashed} of them checked in full ({ms} ms)");
             else
             {
                 Log($"{Total - bad.Count}/{Total} packages verified, {bad.Count} missing or changed ({ms} ms), loading from {Source}");
@@ -400,7 +420,11 @@ internal static class ColdCaseAssets
 
     internal static void Tick()
     {
-        if (_host == null) return;
+        // zehnmal je Sekunde: hier werden nur Hintergrundarbeiten angestossen
+        long tick = Environment.TickCount64;
+        if (tick < _nextTick) return;
+        _nextTick = tick + 100;
+        if (!Fast.Alive(_host)) return;
         if (_stampsDirty && _active == 0 && !_saving)
         {
             _stampsDirty = false;

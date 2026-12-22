@@ -41,12 +41,11 @@ namespace UnknownsColdCase {
         internal static int Built { get; private set; }
 
         internal static void Tick(float dt) {
-            if (!WinterExtras.On(WinterExtras.SnowmanBodies, true) || !WinterExtras.InRound()
-                || !ColdCaseHandshake.HostHasColdCase()) {
+            if (!WinterExtras.On(WinterExtras.SnowmanBodies, true) || !ColdCaseFrame.InRound || !ColdCaseFrame.HostHasMod) {
                 if (bodies.Count > 0) Clear();
                 return;
             }
-            float now = Time.time;
+            float now = ColdCaseFrame.Now;
             if (now >= nextScan) {
                 nextScan = now + 0.4f;
                 // a full scene scan, hence only every 0.4 s
@@ -61,21 +60,21 @@ namespace UnknownsColdCase {
             gone.Clear();
             foreach (var kv in bodies) {
                 var s = kv.Value;
-                if (s.Body == null) { gone.Add(kv.Key); continue; }
+                if (!Fast.Alive(s.Body)) { gone.Add(kv.Key); continue; }
                 if (s.Finished) continue;
                 float t = now - s.Seen - delay;
                 if (t < 0f) continue;
-                if (s.Root == null) Build(s);
-                if (s.Root == null) { s.Finished = true; continue; }
+                if (!Fast.Alive(s.Root)) Build(s);
+                if (!Fast.Alive(s.Root)) { s.Finished = true; continue; }
                 float k = Mathf.Clamp01(t / Grow);
                 // rises out of the ground with a small overshoot
                 float e = 1f - Mathf.Pow(1f - k, 3f);
                 float over = 1f + 0.12f * Mathf.Sin(k * Mathf.PI) * (1f - k);
-                s.Root.localScale = new Vector3(s.Scale.x * (0.75f + 0.25f * e), s.Scale.y * e * over, 1f);
+                s.Root.localScale = Fast.V3(s.Scale.x * (0.75f + 0.25f * e), s.Scale.y * e * over, 1f);
                 float fade = Mathf.Clamp01(k * 2f);
                 foreach (var (sr, a) in s.Old) {
-                    if (sr == null) continue;
-                    var c = sr.color; c.a = a * (1f - fade); sr.color = c;
+                    if (!Fast.Alive(sr)) continue;
+                    sr.color = Fast.Fade(sr.color, a * (1f - fade));
                     if (k >= 1f) sr.enabled = false;
                 }
                 if (k >= 1f) s.Finished = true;

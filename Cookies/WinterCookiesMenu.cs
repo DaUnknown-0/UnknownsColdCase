@@ -179,11 +179,11 @@ namespace UnknownsColdCase {
         // ---- when to send ----
         private static float sendAt = -1f, resendAt;
         internal static void Tick() {
-            if (!WinterCookies.AmHost()) return;
+            if (!ColdCaseFrame.AmHost) return;
             float t = Time.realtimeSinceStartup;
             if (sendAt > 0f && t >= sendAt) { sendAt = -1f; Broadcast(); }
             // in the lobby every 20 s as a safety net (a guest whose join message got lost)
-            if (LobbyBehaviour.Instance != null && t >= resendAt) { resendAt = t + 20f; Broadcast(); }
+            if (t >= resendAt && WinterCookies.Live(LobbyBehaviour.Instance)) { resendAt = t + 20f; Broadcast(); }
         }
 
         [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]
@@ -360,11 +360,11 @@ namespace UnknownsColdCase {
         private static Color Dim(Color c) => new Color(c.r * 0.62f, c.g * 0.62f, c.b * 0.62f, 1f);
 
         private static void Stepper(GameObject card, ref float x, float y, string label, string value, Action minus, Action plus, bool edit) {
-            WinterUI.Text(card, label, 18f, WinterUI.Muted, new Vector2(x, y + 2f), new Vector2(300f, 24f));
+            WinterUI.Text(card, label, 18f, WinterUI.Muted, Fast.V2(x, y + 2f), Fast.V2(300f, 24f));
             var c = edit ? WinterUI.Teal : WinterUI.Grey;
-            WinterUI.Button(card, "-", new Vector2(x, y - 22f), new Vector2(50f, 44f), c, minus, out _, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), 30f);
-            WinterUI.ValueBox(card, value, new Vector2(x + 58f, y - 22f), new Vector2(146f, 44f));
-            WinterUI.Button(card, "+", new Vector2(x + 212f, y - 22f), new Vector2(50f, 44f), c, plus, out _, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), 30f);
+            WinterUI.Button(card, "-", Fast.V2(x, y - 22f), Fast.V2(50f, 44f), c, minus, out _, Fast.V2(0, 1), Fast.V2(0, 1), Fast.V2(0, 1), 30f);
+            WinterUI.ValueBox(card, value, Fast.V2(x + 58f, y - 22f), Fast.V2(146f, 44f));
+            WinterUI.Button(card, "+", Fast.V2(x + 212f, y - 22f), Fast.V2(50f, 44f), c, plus, out _, Fast.V2(0, 1), Fast.V2(0, 1), Fast.V2(0, 1), 30f);
             x += 310f;
         }
 
@@ -387,14 +387,18 @@ namespace UnknownsColdCase {
 
         internal static void Tick() {
             try {
-                if (root != null && Input.GetKeyDown(KeyCode.Escape)) Close();
-                bool lobby = LobbyBehaviour.Instance != null && ShipStatus.Instance == null;
-                if (!lobby) {
-                    lobbySince = -1f;
-                    if (fallback != null) fallback.SetActive(false);
-                    if (root != null && ShipStatus.Instance != null && !WinterCookiesDiag.On) Close();
+                bool open = Fast.Alive(root);
+                if (open && Input.GetKeyDown(KeyCode.Escape)) { Close(); open = false; }
+                bool ship = Fast.Alive(ShipStatus.Instance);
+                if (ship || !Fast.Alive(LobbyBehaviour.Instance)) {
+                    if (lobbySince >= 0f || Fast.Alive(fallback) && fallback.activeSelf) {
+                        lobbySince = -1f;
+                        if (Fast.Alive(fallback)) fallback.SetActive(false);
+                    }
+                    if (open && ship && !WinterCookiesDiag.On) Close();
                     return;
                 }
+                if (registered && !Fast.Alive(fallback)) { if (lobbySince < 0f) lobbySince = Time.realtimeSinceStartup; return; }
                 if (lobbySince < 0f) lobbySince = Time.realtimeSinceStartup;
                 if (!registered && Time.realtimeSinceStartup >= nextTry) {
                     nextTry = Time.realtimeSinceStartup + 1f;

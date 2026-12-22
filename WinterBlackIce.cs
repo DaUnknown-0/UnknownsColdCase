@@ -88,17 +88,17 @@ namespace UnknownsColdCase {
 
         // ---------------------------------------------------------------- tick
         internal static void Tick(float dt) {
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (patches.Count > 0 || canMoveSince >= 0f) { Thaw(); canMoveSince = -1f; placedThisStretch = false; }
                 return;
             }
-            if (MeetingHud.Instance != null || ExileController.Instance != null) {
+            if (ColdCaseFrame.Meeting) {
                 if (patches.Count > 0) Thaw();
                 canMoveSince = -1f;
                 placedThisStretch = false;
                 return;
             }
-            if (AmHost() && !DiagNoHost) HostTick();
+            if ((ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) && !DiagNoHost) HostTick();
         }
 
         private static void HostTick() {
@@ -108,9 +108,9 @@ namespace UnknownsColdCase {
                 placedThisStretch = false;
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
             if (canMoveSince < 0f) {
-                if (lp == null || !lp.CanMove) return;
+                var lp = ColdCaseFrame.Me;
+                if (lp is null || !lp.CanMove) return;
                 canMoveSince = Time.time;
             }
             if (placedThisStretch || Time.time - canMoveSince < FirstDelay) return;
@@ -136,7 +136,7 @@ namespace UnknownsColdCase {
                 var at = cands[k];
                 cands.RemoveAt(k);
                 bool near = false;
-                foreach (var q in list) if (Vector2.Distance(q.C, at) < MinApart) { near = true; break; }
+                foreach (var q in list) if (Fast.Dist(q.C, at) < MinApart) { near = true; break; }
                 if (near || !Enclosed(at)) continue;
                 float rx = 1.4f + (float)rnd.NextDouble() * 0.8f;
                 if (Fit(new Patch { C = at, Rx = rx, Ry = rx * (0.55f + (float)rnd.NextDouble() * 0.15f) }, out var f)) list.Add(f);
@@ -165,12 +165,12 @@ namespace UnknownsColdCase {
                 bool free = true;
                 for (int i = 0; i < 16 && free; i++) {
                     float a = i * Mathf.PI * 2f / 16f;
-                    var rim = q.C + new Vector2(Mathf.Cos(a) * q.Rx * k, Mathf.Sin(a) * q.Ry * k);
+                    var rim = q.C + Fast.V2(Mathf.Cos(a) * q.Rx * k, Mathf.Sin(a) * q.Ry * k);
                     // colliders sit at the foot of the painted walls and furniture, the pictures reach further: keep some
                     // room around every rim point, and on the upper half also above it (walls are painted upwards)
                     try {
                         if (WinterCookies.Blocked(rim, 0.12f, mask) || Crosses(q.C, rim, mask)) free = false;
-                        else if (rim.y > q.C.y && Crosses(q.C, rim + new Vector2(0f, 0.8f), mask)) free = false;
+                        else if (rim.y > q.C.y && Crosses(q.C, rim + Fast.V2(0f, 0.8f), mask)) free = false;
                     } catch { free = false; }
                 }
                 if (!free) continue;
@@ -188,7 +188,7 @@ namespace UnknownsColdCase {
             foreach (float d in new[] { 1.8f, 1.4f, 1.1f }) {     // a bit into the room: more free floor around the patch
                 for (int i = 0; i < 8; i++) {
                     float a = (270f + i * 45f) * Mathf.Deg2Rad;
-                    var cand = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                    var cand = p + Fast.V2(Mathf.Cos(a), Mathf.Sin(a)) * d;
                     try { if (!WinterCookies.Blocked(cand, 0.3f, mask) && !Crosses(p, cand, mask)) return cand; } catch { return p; }
                 }
             }
@@ -200,8 +200,8 @@ namespace UnknownsColdCase {
         private static bool Enclosed(Vector2 p) {
             int mask = Constants.ShipAndObjectsMask;
             try {
-                return Crosses(p, p + new Vector2(80f, 0f), mask) && Crosses(p, p + new Vector2(-80f, 0f), mask)
-                    && Crosses(p, p + new Vector2(0f, 80f), mask) && Crosses(p, p + new Vector2(0f, -80f), mask);
+                return Crosses(p, p + Fast.V2(80f, 0f), mask) && Crosses(p, p + Fast.V2(-80f, 0f), mask)
+                    && Crosses(p, p + Fast.V2(0f, 80f), mask) && Crosses(p, p + Fast.V2(0f, -80f), mask);
             } catch { return true; }
         }
 
@@ -224,19 +224,19 @@ namespace UnknownsColdCase {
             if (bad.Count > 0) {
                 int rows = (bad.Count + cols - 1) / cols, W = w * cols, H = h * rows;
                 var sheet = new Color32[W * H];
-                for (int i = 0; i < sheet.Length; i++) sheet[i] = new Color32(255, 255, 255, 255);
+                for (int i = 0; i < sheet.Length; i++) sheet[i] = Fast.C32(255, 255, 255, 255);
                 for (int n = 0; n < bad.Count; n++) {
                     var px = Photo(bad[n], w, h);
                     int ox = n % cols * w, oy = (rows - 1 - n / cols) * h;
                     for (int y = 0; y < h - 2; y++)
                         for (int x = 0; x < w - 2; x++) {
                             var col = px[y * w + x];
-                            if (Mathf.Abs(x - w / 2) < 6 && Mathf.Abs(y - h / 2) < 6) col = new Color32(255, 0, 0, 255);
-                            sheet[(oy + y) * W + ox + x] = new Color32(col.r, col.g, col.b, 255);
+                            if (Mathf.Abs(x - w / 2) < 6 && Mathf.Abs(y - h / 2) < 6) col = Fast.C32(255, 0, 0, 255);
+                            sheet[(oy + y) * W + ox + x] = Fast.C32(col.r, col.g, col.b, 255);
                         }
                 }
                 var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
-                tex.SetPixels32(sheet);
+                Fast.Pixels(tex, sheet);
                 tex.Apply(false);
                 var dir = System.IO.Path.Combine(BepInEx.Paths.GameRootPath, "UCShots", "coldcase");
                 System.IO.Directory.CreateDirectory(dir);
@@ -270,7 +270,7 @@ namespace UnknownsColdCase {
             for (int i = 0; i < n; i++) {
                 float x = r.ReadSingle(), y = r.ReadSingle(), rx = r.ReadSingle(), ry = r.ReadSingle();
                 if (float.IsNaN(x + y + rx + ry) || float.IsInfinity(x + y + rx + ry)) return;
-                list.Add(new Patch { C = new Vector2(x, y), Rx = Mathf.Clamp(rx, 0.3f, 4f), Ry = Mathf.Clamp(ry, 0.3f, 4f) });
+                list.Add(new Patch { C = Fast.V2(x, y), Rx = Mathf.Clamp(rx, 0.3f, 4f), Ry = Mathf.Clamp(ry, 0.3f, 4f) });
             }
             if (!UCRpc.RequireHost("black ice place")) return;
             if (!WinterExtras.InRound() || MeetingHud.Instance != null) return;
@@ -287,7 +287,7 @@ namespace UnknownsColdCase {
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 go.hideFlags |= HideFlags.HideAndDontSave;
                 go.AddComponent<SpriteRenderer>().sprite = sheet;
-                go.transform.position = new Vector3(q.C.x, q.C.y, LieZ(q));
+                go.transform.position = Fast.V3(q.C.x, q.C.y, LieZ(q));
                 views.Add(go);
                 sheets.Add(sheet);
             }
@@ -328,9 +328,11 @@ namespace UnknownsColdCase {
         private static void Step(PlayerPhysics ph) {
             var pc = ph.myPlayer;
             var body = ph.body;
-            bool can = pc != null && pc.Data != null && !pc.Data.IsDead && pc.CanMove && !pc.inVent && body != null;
-            Vector2 pos = can ? pc.GetTruePosition() : Vector2.zero;
-            if (!can || !OnIce(pos)) { on = false; return; }
+            if (!Fast.Alive(pc) || !Fast.Alive(body)) { on = false; return; }
+            Vector2 pos = pc.GetTruePosition();
+            if (!OnIce(pos)) { on = false; return; }
+            var data = pc.Data;
+            if (!Fast.Alive(data) || data.IsDead || !pc.CanMove || pc.inVent) { on = false; return; }
             // the rink on Glacier Lodge has its own rule
             try { if (GlacierIceWorld.Current != null && GlacierIceWorld.Current.OnIce(pos)) { on = false; return; } } catch { }
             float dt = Time.fixedDeltaTime;
@@ -341,7 +343,7 @@ namespace UnknownsColdCase {
             if (want.sqrMagnitude > 0.0004f) v += want.normalized * (Accel * walk / 2.5f) * dt;
             v *= Mathf.Exp(-Drag * dt);
             if (v.magnitude > top) v = v.normalized * top;
-            if (v.sqrMagnitude < 0.0025f && want.sqrMagnitude < 0.0004f) v = Vector2.zero;
+            if (v.sqrMagnitude < 0.0025f && want.sqrMagnitude < 0.0004f) v = Fast.Zero2;
             body.velocity = v;
         }
 
@@ -350,9 +352,11 @@ namespace UnknownsColdCase {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(PlayerPhysics __instance) {
                 try {
-                    if (__instance == null || !__instance.AmOwner) return;
-                    if ((DiagPush != 0f || DiagPushY != 0f) && __instance.body != null)
-                        __instance.body.velocity = new Vector2(DiagPush, DiagPushY) * __instance.TrueSpeed;
+                    bool push = DiagPush != 0f || DiagPushY != 0f;
+                    if (patches.Count == 0 && !push) { on = false; return; }
+                    if (!Fast.Alive(__instance) || !__instance.AmOwner) return;
+                    if (push && __instance.body != null)
+                        __instance.body.velocity = Fast.V2(DiagPush, DiagPushY) * __instance.TrueSpeed;
                     if (patches.Count == 0) { on = false; return; }
                     Step(__instance);
                 } catch { }
@@ -384,7 +388,7 @@ namespace UnknownsColdCase {
                 cam.allowHDR = false;
                 // layers left out: UI 5, players 8, shadows 10, ghosts 14, UI colliders 15, map 16
                 cam.cullingMask = ~((1 << 5) | (1 << 8) | (1 << 10) | (1 << 14) | (1 << 15) | (1 << 16));
-                go.transform.position = new Vector3(c.x, c.y, -50f);
+                go.transform.position = Fast.V3(c.x, c.y, -50f);
                 rt = RenderTexture.GetTemporary(w, h, 16, RenderTextureFormat.ARGB32);
                 cam.targetTexture = rt;
                 cam.Render();
@@ -393,9 +397,7 @@ namespace UnknownsColdCase {
                 tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
                 tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                 tex.Apply(false);
-                var raw = tex.GetPixels32();
-                var px = new Color32[w * h];
-                for (int i = 0; i < px.Length; i++) px[i] = raw[i];
+                Color32[] px = tex.GetPixels32();               // one block copy instead of one interop read per pixel
                 return px;
             } finally {
                 RenderTexture.active = before;
@@ -416,8 +418,8 @@ namespace UnknownsColdCase {
             for (float dy = -q.Ry; dy <= q.Ry; dy += 0.15f)
                 for (float dx = -q.Rx; dx <= q.Rx; dx += 0.15f) {
                     if (dx * dx / (q.Rx * q.Rx) + dy * dy / (q.Ry * q.Ry) > 1f) continue;
-                    var at = q.C + new Vector2(dx, dy);
-                    if (WinterCookies.Blocked(at, 0.15f, mask) || Crosses(at, at + new Vector2(0f, -0.8f), mask)) continue;
+                    var at = q.C + Fast.V2(dx, dy);
+                    if (WinterCookies.Blocked(at, 0.15f, mask) || Crosses(at, at + Fast.V2(0f, -0.8f), mask)) continue;
                     int i = Mathf.Clamp((int)(dx * Ppu + w * 0.5f), 0, w - 1), j = Mathf.Clamp((int)(dy * Ppu + h * 0.5f), 0, h - 1);
                     spots.Add(j * w + i);
                 }
@@ -427,7 +429,7 @@ namespace UnknownsColdCase {
                 var r = new List<int>(); var g = new List<int>(); var b = new List<int>();
                 foreach (int k in spots) { r.Add(px[k].r); g.Add(px[k].g); b.Add(px[k].b); }
                 r.Sort(); g.Sort(); b.Sort();
-                var own = new Color32((byte)r[r.Count / 2], (byte)g[g.Count / 2], (byte)b[b.Count / 2], 255);
+                var own = Fast.C32((byte)r[r.Count / 2], (byte)g[g.Count / 2], (byte)b[b.Count / 2], 255);
                 var open = new Stack<int>();
                 foreach (int k in spots) if (!floor[k] && Apart(px[k], own) <= MaxOff) { floor[k] = true; open.Push(k); }
                 void Visit(int from, int to) {
@@ -497,15 +499,15 @@ namespace UnknownsColdCase {
             // the shapes are those of a round patch, stretched to this one (only without the picture)
             void Fill(Func<float, float, float> sdf, Color color, float soft) { if (art == null) c.Fill((x, y) => sdf(x / rx, y / ry), color, soft); }
             // the sheen: pale blue, thicker towards the middle, with a frosty rim
-            Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 1f), new Color(0.70f, 0.86f, 1f, 0.42f), 0.12f);
-            Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.72f), new Color(0.80f, 0.92f, 1f, 0.22f), 0.3f);
-            Fill((x, y) => Mathf.Abs(WinterCanvas.Circle(x, y, 0f, 0f, 0.96f)) - 0.03f, new Color(0.93f, 0.98f, 1f, 0.55f), 0.04f);
+            Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 1f), Fast.Rgba(0.70f, 0.86f, 1f, 0.42f), 0.12f);
+            Fill((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.72f), Fast.Rgba(0.80f, 0.92f, 1f, 0.22f), 0.3f);
+            Fill((x, y) => Mathf.Abs(WinterCanvas.Circle(x, y, 0f, 0f, 0.96f)) - 0.03f, Fast.Rgba(0.93f, 0.98f, 1f, 0.55f), 0.04f);
             // glossy streaks
-            Fill((x, y) => WinterCanvas.Capsule(x, y, -0.55f, 0.15f, -0.1f, 0.5f, 0.05f), new Color(1f, 1f, 1f, 0.55f), 0.05f);
-            Fill((x, y) => WinterCanvas.Capsule(x, y, -0.35f, -0.05f, -0.15f, 0.12f, 0.035f), new Color(1f, 1f, 1f, 0.45f), 0.04f);
-            Fill((x, y) => WinterCanvas.Capsule(x, y, 0.25f, -0.45f, 0.6f, -0.2f, 0.03f), new Color(1f, 1f, 1f, 0.35f), 0.04f);
+            Fill((x, y) => WinterCanvas.Capsule(x, y, -0.55f, 0.15f, -0.1f, 0.5f, 0.05f), Fast.Rgba(1f, 1f, 1f, 0.55f), 0.05f);
+            Fill((x, y) => WinterCanvas.Capsule(x, y, -0.35f, -0.05f, -0.15f, 0.12f, 0.035f), Fast.Rgba(1f, 1f, 1f, 0.45f), 0.04f);
+            Fill((x, y) => WinterCanvas.Capsule(x, y, 0.25f, -0.45f, 0.6f, -0.2f, 0.03f), Fast.Rgba(1f, 1f, 1f, 0.35f), 0.04f);
             // a few hairline cracks
-            var crack = new Color(0.55f, 0.72f, 0.9f, 0.5f);
+            var crack = Fast.Rgba(0.55f, 0.72f, 0.9f, 0.5f);
             Fill((x, y) => Mathf.Min(WinterCanvas.Capsule(x, y, 0.1f, 0.05f, 0.45f, 0.3f, 0.008f), WinterCanvas.Capsule(x, y, 0.45f, 0.3f, 0.62f, 0.22f, 0.008f)), crack, 0.01f);
             Fill((x, y) => WinterCanvas.Capsule(x, y, 0.1f, 0.05f, 0.2f, -0.25f, 0.008f), crack, 0.01f);
             try {
@@ -526,12 +528,12 @@ namespace UnknownsColdCase {
                 for (int x = 0; x < w; x++) {
                     var p = photo[y * w + x];
                     float k = floor[y * w + x];
-                    px[y * w * 2 + x] = new Color32(p.r, p.g, p.b, 255);
-                    px[y * w * 2 + w + x] = new Color32((byte)(p.r * k + 255f * (1f - k)), (byte)(p.g * k), (byte)(p.b * k + 255f * (1f - k)), 255);
+                    px[y * w * 2 + x] = Fast.C32(p.r, p.g, p.b, 255);
+                    px[y * w * 2 + w + x] = Fast.C32((byte)(p.r * k + 255f * (1f - k)), (byte)(p.g * k), (byte)(p.b * k + 255f * (1f - k)), 255);
                     float dx = (x + 0.5f - w * 0.5f) / Ppu / q.Rx, dy = (y + 0.5f - h * 0.5f) / Ppu / q.Ry;
                     if (dx * dx + dy * dy <= 1f) { inside += k; all++; }
                 }
-            tex.SetPixels32(px);
+            Fast.Pixels(tex, px);
             tex.Apply(false);
             var dir = System.IO.Path.Combine(BepInEx.Paths.GameRootPath, "UCShots", "coldcase");
             System.IO.Directory.CreateDirectory(dir);

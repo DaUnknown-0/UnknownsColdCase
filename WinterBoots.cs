@@ -38,7 +38,7 @@ namespace UnknownsColdCase {
         private static readonly HashSet<byte> hostOpened = new();
         private static readonly System.Random rnd = new();
         private static bool started, over;
-        private static float canMoveSince = -1f, startedAt, hold, askedAt = -10f;
+        private static float canMoveSince = -1f, startedAt, hold, shownK, askedAt = -10f;
         private static Sprite full, empty, gift, rod, tag, mark;
 
         /// <summary>Self test: the next boot holds this.</summary>
@@ -63,15 +63,15 @@ namespace UnknownsColdCase {
         }
 
         internal static void Tick(float dt) {
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (started || over || boots.Count > 0 || hostOpened.Count > 0) { hostOpened.Clear(); Remove(); started = false; over = false; }
                 canMoveSince = -1f;
                 return;
             }
             if (over) return;
             if (!Wanted()) { if (boots.Count > 0) Remove(); return; }
-            if (MeetingHud.Instance != null || ExileController.Instance != null) { over = true; Remove(); return; }   // the first round is over
-            var lp = PlayerControl.LocalPlayer;
+            if (ColdCaseFrame.Meeting) { over = true; Remove(); return; }   // the first round is over
+            var lp = ColdCaseFrame.Me;
             if (!started) {
                 // the round begins for us once the intro lets go of the player
                 if (!lp.CanMove) { canMoveSince = -1f; return; }
@@ -81,19 +81,20 @@ namespace UnknownsColdCase {
                 startedAt = Time.time;
             }
             if (Time.time - startedAt < 40f) {
-                foreach (var p in PlayerControl.AllPlayerControls) {
-                    if (p == null || p.Data == null || p.Data.IsDead || p.Data.Disconnected || boots.ContainsKey(p.PlayerId)) continue;
+                var all = ColdCaseFrame.Players;
+                for (int i = 0; i < ColdCaseFrame.PlayerCount; i++) {
+                    if (!all[i].Alive || boots.ContainsKey(all[i].Id)) continue;
+                    var p = all[i].Pc;
                     if (StillChoosing(p)) continue;
                     try { Place(p, p.PlayerId == lp.PlayerId); } catch (Exception e) { WinterExtras.LogOnce("boot place", e); }
                 }
             }
-            if (!boots.TryGetValue(lp.PlayerId, out var mine) || mine.Open || mine.Go == null) return;
-            bool alive = lp.Data != null && !lp.Data.IsDead;
-            bool on = alive && lp.CanMove && Vector2.Distance(lp.GetTruePosition(), mine.Pos) <= Reach;
+            if (!boots.TryGetValue(lp.PlayerId, out var mine) || mine.Open || !Fast.Alive(mine.Go)) return;
+            bool on = !ColdCaseFrame.MeDead && Fast.Dist(ColdCaseFrame.MePos, mine.Pos) <= Reach && lp.CanMove;
             hold = on ? hold + dt : 0f;
             float k = Mathf.Clamp01(hold / Hold);
-            mine.Go.transform.localScale = Vector3.one * (1f + 0.16f * k);
-            if (mine.Mark != null) mine.Mark.localPosition = new Vector3(0f, 0.62f + 0.05f * Mathf.Sin(Time.time * 4f), -0.0002f);
+            if (k != shownK) { shownK = k; float s = 1f + 0.16f * k; mine.Go.transform.localScale = Fast.V3(s, s, s); }
+            if (Fast.Alive(mine.Mark)) mine.Mark.localPosition = Fast.V3(0f, 0.62f + 0.05f * Mathf.Sin(Time.time * 4f), -0.0002f);
             if (hold >= Hold && Time.time - askedAt > 3f) {
                 askedAt = Time.time;
                 if (WinterCookies.AmHost() || WinterCookies.FreePlay()) HostOpen(lp);
@@ -105,7 +106,7 @@ namespace UnknownsColdCase {
         private static bool StillChoosing(PlayerControl p) {
             try {
                 if (SpawnInMinigame.Instance != null && p.AmOwner) return true;
-                return Vector2.Distance(p.transform.position, new Vector2(-25f, 40f)) < 3f;
+                return Fast.Dist(p.transform.position, Fast.V2(-25f, 40f)) < 3f;
             } catch { return false; }
         }
 
@@ -117,32 +118,32 @@ namespace UnknownsColdCase {
                 if (away.sqrMagnitude > 0.01f) dir = away.normalized;
             } catch { }
             int mask = Constants.ShipAndObjectsMask;
-            Vector2 at = feet + new Vector2(0.45f, -0.05f);          // nothing free around: right next to the player
+            Vector2 at = feet + Fast.V2(0.45f, -0.05f);          // nothing free around: right next to the player
             foreach (float turn in new[] { 0f, 50f, -50f, 100f, -100f, 150f, -150f, 180f }) {
-                Vector2 cand = feet + (Vector2)(Quaternion.Euler(0f, 0f, turn) * dir) * Away;
+                Vector2 cand = feet + (Vector2)(Fast.RotZ(turn) * dir) * Away;
                 if (WinterCookies.Blocked(cand, 0.22f, mask) || !WinterCookies.Clear(feet, cand, mask)) continue;
                 bool taken = false;
-                foreach (var o in boots.Values) if (Vector2.Distance(o.Pos, cand) < 0.45f) { taken = true; break; }
+                foreach (var o in boots.Values) if (Fast.Dist(o.Pos, cand) < 0.45f) { taken = true; break; }
                 if (taken) continue;
                 at = cand;
                 break;
             }
             var go = new GameObject("ColdCase_Boot") { layer = 11 };
-            go.transform.position = new Vector3(at.x, at.y, at.y / 1000f + 0.0001f);
+            go.transform.position = Fast.V3(at.x, at.y, at.y / 1000f + 0.0001f);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = Picture(ref full, "boot_full.png", PictureSize);
             var b = new Boot { Owner = p.PlayerId, Pos = at, Go = go, Pic = sr };
             // whose boot: a button in the owner's colour on the shaft
             var t = new GameObject("tag") { layer = 11 };
             t.transform.SetParent(go.transform, false);
-            t.transform.localPosition = new Vector3(-0.016f, 0.26f, -0.0001f);
+            t.transform.localPosition = Fast.V3(-0.016f, 0.26f, -0.0001f);
             var tsr = t.AddComponent<SpriteRenderer>();
             tsr.sprite = Tag();
             try { tsr.color = Palette.PlayerColors[Mathf.Clamp(p.Data.DefaultOutfit.ColorId, 0, Palette.PlayerColors.Length - 1)]; } catch { }
             if (own) {
                 var m = new GameObject("mark") { layer = 11 };
                 m.transform.SetParent(go.transform, false);
-                m.transform.localPosition = new Vector3(0f, 0.62f, -0.0002f);
+                m.transform.localPosition = Fast.V3(0f, 0.62f, -0.0002f);
                 m.AddComponent<SpriteRenderer>().sprite = Mark();
                 b.Mark = m.transform;
             }
@@ -175,7 +176,7 @@ namespace UnknownsColdCase {
         private static void Remove() {
             foreach (var b in boots.Values) if (b.Go != null) UnityEngine.Object.Destroy(b.Go);
             boots.Clear();
-            hold = 0f;
+            hold = shownK = 0f;
         }
 
         // ---------------------------------------------------------------- pictures
@@ -186,7 +187,7 @@ namespace UnknownsColdCase {
             if (cache != null) return cache;
             var tex = CookieFx.LoadCookieTexture(file);
             if (tex == null) return null;
-            cache = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.09f), tex.width / size);
+            cache = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Fast.V2(0.5f, 0.09f), tex.width / size);
             cache.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return cache;
         }
@@ -196,14 +197,14 @@ namespace UnknownsColdCase {
         private static Sprite Tag() {
             if (tag != null) return tag;
             var c = new WinterCanvas(0.16f, 0.16f, 400f, 0.08f, 0.08f);
-            c.Shape((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.062f), Color.white, Line, 0.018f);
+            c.Shape((x, y) => WinterCanvas.Circle(x, y, 0f, 0f, 0.062f), Fast.White, Line, 0.018f);
             return tag = c.ToSprite("cc_boot_tag");
         }
 
         private static Sprite Mark() {
             if (mark != null) return mark;
             var c = new WinterCanvas(0.3f, 0.26f, 300f, 0.15f, 0.13f);
-            c.Shape((x, y) => WinterCanvas.Tri(x, y, -0.1f, 0.08f, 0.1f, 0.08f, 0f, -0.09f) - 0.02f, Color.white, Line, 0.024f);
+            c.Shape((x, y) => WinterCanvas.Tri(x, y, -0.1f, 0.08f, 0.1f, 0.08f, 0f, -0.09f) - 0.02f, Fast.White, Line, 0.024f);
             return mark = c.ToSprite("cc_boot_mark");
         }
     }

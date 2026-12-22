@@ -164,6 +164,15 @@ internal static partial class WinterSummon
         BeingViewTick(dt, now);
     }
 
+    /// <summary>Wie Vector2.MoveTowards.</summary>
+    internal static Vector2 Toward(Vector2 from, Vector2 to, float max)
+    {
+        float x = to.x - from.x, y = to.y - from.y, sq = x * x + y * y;
+        if (sq == 0f || (max >= 0f && sq <= max * max)) return to;
+        float d = Mathf.Sqrt(sq);
+        return Fast.V2(from.x + x / d * max, from.y + y / d * max);
+    }
+
     private static bool Moves() => !(_being == WinterBeing.Perchta && _variant == 0);
 
     // ------------------------------------------------------------------ Host
@@ -192,7 +201,7 @@ internal static partial class WinterSummon
                 var t = Player(_target);
                 if (Valid(t)) _pos = WinterSummonPath.Step(_pos, t.GetTruePosition(), KrampusSpeed * speed * dt);
                 if (kills) foreach (var p in PlayerControl.AllPlayerControls)
-                    if (Valid(p) && Vector2.Distance(p.GetTruePosition(), _pos) <= KrampusReach) { HostTake(p); break; }
+                    if (Valid(p) && Fast.Dist(p.GetTruePosition(), _pos) <= KrampusReach) { HostTake(p); break; }
                 break;
             }
             case WinterBeing.Perchta:
@@ -202,8 +211,8 @@ internal static partial class WinterSummon
                 if (!Valid(t)) { _target = PickPerchtaTarget(_pos); t = Player(_target); }
                 if (t == null) break;
                 Vector2 to = t.GetTruePosition();
-                _pos = Vector2.MoveTowards(_pos, to, speed * dt);
-                if (kills && Vector2.Distance(_pos, to) <= PerchtaReach) HostTake(t);
+                _pos = Toward(_pos, to, speed * dt);
+                if (kills && Fast.Dist(_pos, to) <= PerchtaReach) HostTake(t);
                 break;
             }
             case WinterBeing.Wendigo:
@@ -214,15 +223,15 @@ internal static partial class WinterSummon
                 if (_waypoint >= CatRoute.Length) { HostGone(); return; }
                 Vector2 wp = CatRoute[_waypoint];
                 _pos = WinterSummonPath.Step(_pos, wp, CatSpeed * speed * dt);
-                if (Vector2.Distance(_pos, wp) < 0.3f) _waypoint++;
+                if (Fast.Dist(_pos, wp) < 0.3f) _waypoint++;
                 if (kills) foreach (var p in PlayerControl.AllPlayerControls)
-                    if (Valid(p) && !WearsHat(p) && Vector2.Distance(p.GetTruePosition(), _pos) <= CatReach) { HostTake(p); break; }
+                    if (Valid(p) && !WearsHat(p) && Fast.Dist(p.GetTruePosition(), _pos) <= CatReach) { HostTake(p); break; }
                 break;
             }
         }
         // Herzschlag: auch ein stehendes Wesen (Wendigo vor dem Wittern) meldet sich einmal je Sekunde, sonst blenden es
         // die Clients nach 4 s Funkstille aus (Sturm, Heulen und Todeszeile gingen dann nur beim Host).
-        if (_beingStart >= 0f && _leaveAt < 0f && now >= _nextSend && ((_pos - _lastSent).sqrMagnitude > 1e-6f || now - _lastSentAt >= 1f))
+        if (_beingStart >= 0f && _leaveAt < 0f && now >= _nextSend && (Fast.Sq(_pos, _lastSent) > 1e-6f || now - _lastSentAt >= 1f))
         {
             _nextSend = now + 0.2f;
             _lastSent = _pos;
@@ -258,7 +267,7 @@ internal static partial class WinterSummon
             _markedAt = now;
             // er taucht 3 m hinter dem Opfer im Schnee auf
             float a = (float)Rnd.NextDouble() * Mathf.PI * 2f;
-            _pos = t.GetTruePosition() + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 3f;
+            _pos = t.GetTruePosition() + Fast.V2(Mathf.Cos(a), Mathf.Sin(a)) * 3f;
             Vector2 at = _pos;
             Send(SubEvent, w => { w.Write(EvHowl); w.Write(pick); w.Write(at.x); w.Write(at.y); });
             OnEvent(EvHowl, pick, at);
@@ -279,8 +288,8 @@ internal static partial class WinterSummon
         }
         Vector2 to = m.GetTruePosition();
         float left = Mathf.Max(0.05f, Grace - (now - _markedAt));
-        float d = Vector2.Distance(_pos, to);
-        _pos = Vector2.MoveTowards(_pos, to, Mathf.Max(0f, d - 0.5f) / left * dt);
+        float d = Fast.Dist(_pos, to);
+        _pos = Toward(_pos, to, Mathf.Max(0f, d - 0.5f) / left * dt);
         if (now - _markedAt >= Grace)
         {
             _pos = to;
@@ -354,7 +363,7 @@ internal static partial class WinterSummon
         foreach (var o in PlayerControl.AllPlayerControls)
         {
             if (o == null || o == p || !Alive(o) || o.inVent) continue;
-            if (Vector2.Distance(o.GetTruePosition(), me) <= LoneDist) return false;
+            if (Fast.Dist(o.GetTruePosition(), me) <= LoneDist) return false;
         }
         return true;
     }
@@ -380,7 +389,7 @@ internal static partial class WinterSummon
         {
             if (!Valid(p)) continue;
             int t = TasksDone(p);
-            float d = Vector2.Distance(p.GetTruePosition(), _pos);
+            float d = Fast.Dist(p.GetTruePosition(), _pos);
             if (t < bestTasks || (t == bestTasks && d < bestD)) { best = p; bestTasks = t; bestD = d; }
         }
         return best != null ? best.PlayerId : (byte)255;
@@ -394,7 +403,7 @@ internal static partial class WinterSummon
         foreach (var p in PlayerControl.AllPlayerControls)
         {
             if (!Valid(p)) continue;
-            float d = Vector2.Distance(p.GetTruePosition(), from);
+            float d = Fast.Dist(p.GetTruePosition(), from);
             if (d > PerchtaNear) continue;
             int t = TasksDone(p);
             if (t < bestTasks || (t == bestTasks && d < bestD)) { best = p; bestTasks = t; bestD = d; }
@@ -416,7 +425,7 @@ internal static partial class WinterSummon
             // hier kommen nur fuenf Positionen je Sekunde an, deshalb 0,6 m). Sonst liefe sie nach einem Hostwechsel zum
             // ersten Wegpunkt zurueck und begaenne die Runde von vorn.
             if (_being == WinterBeing.YuleCat)
-                while (_waypoint < CatRoute.Length && Vector2.Distance(at, CatRoute[_waypoint]) < 0.6f) _waypoint++;
+                while (_waypoint < CatRoute.Length && Fast.Dist(at, CatRoute[_waypoint]) < 0.6f) _waypoint++;
         }
         _lastHeard = Time.time;
     }
@@ -433,7 +442,7 @@ internal static partial class WinterSummon
                 if (_beingStart < 0f) return;
                 _taken++;                                          // auf allen Clients, damit ein neuer Host weiterzaehlt
                 _actUntil = Time.time + ActSecs;
-                if (_being == WinterBeing.Wendigo || _being == WinterBeing.Perchta) { _pos = _netPos = _shownPos = at + new Vector2(0.25f, 0f); }
+                if (_being == WinterBeing.Wendigo || _being == WinterBeing.Perchta) { _pos = _netPos = _shownPos = at + Fast.V2(0.25f, 0f); }
                 _faceLeft = at.x < _shownPos.x;
                 TakeFx(_being, at);
                 var lp = PlayerControl.LocalPlayer;

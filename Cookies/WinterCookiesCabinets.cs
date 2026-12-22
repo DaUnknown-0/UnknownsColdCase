@@ -52,6 +52,7 @@ namespace UnknownsColdCase {
             public Vector2 Front = Vector2.down;    // host only: where the player stands
             public bool Open, Pending;
             public float PendingAt, GlowUntil;
+            public bool GlowOn;
             public string Room = "";               // host only, for the log
             public GameObject Go;
             public SpriteRenderer Sr, GlowSr;
@@ -103,7 +104,7 @@ namespace UnknownsColdCase {
                     if (sr == null) continue;
                     string n = sr.gameObject.name;
                     foreach (var k in UsableKinds)
-                        if (n.StartsWith("Prop_" + k, StringComparison.OrdinalIgnoreCase)) { var b = sr.bounds; l.Add(new Vector2(b.center.x, b.min.y)); break; }
+                        if (n.StartsWith("Prop_" + k, StringComparison.OrdinalIgnoreCase)) { var b = sr.bounds; l.Add(Fast.V2(b.center.x, b.min.y)); break; }
                 }
             } catch { }
             return l;
@@ -189,21 +190,21 @@ namespace UnknownsColdCase {
                 return false;
             }
             float wy = hit.point.y;
-            var foot = new Vector2(p.x, wy - Depth);
+            var foot = Fast.V2(p.x, wy - Depth);
             if ((foot - p).y < -0.05f) { rejWall++; return false; }        // the sample stood right at the wall already
             foreach (float dx in new[] { -0.36f, 0.36f }) {
-                var from = new Vector2(foot.x + dx, foot.y - 0.15f);
+                var from = Fast.V2(foot.x + dx, foot.y - 0.15f);
                 if (!FirstHit(from, Vector2.up, 1.2f, mask, out var h2) || !IsWall(h2.collider) || Mathf.Abs(h2.point.y - wy) > 0.08f) { rejFlush++; return false; }
             }
-            if (WinterCookies.Blocked(foot, 0.2f, fullMask) || WinterCookies.Blocked(foot + new Vector2(-0.3f, 0f), 0.2f, fullMask)
-                || WinterCookies.Blocked(foot + new Vector2(0.3f, 0f), 0.2f, fullMask) || WinterCookies.Blocked(foot + new Vector2(0f, -1.0f), 0.32f, fullMask)) { rejFree++; return false; }
-            var front = foot + new Vector2(0f, -0.45f);
+            if (WinterCookies.Blocked(foot, 0.2f, fullMask) || WinterCookies.Blocked(foot + Fast.V2(-0.3f, 0f), 0.2f, fullMask)
+                || WinterCookies.Blocked(foot + Fast.V2(0.3f, 0f), 0.2f, fullMask) || WinterCookies.Blocked(foot + Fast.V2(0f, -1.0f), 0.32f, fullMask)) { rejFree++; return false; }
+            var front = foot + Fast.V2(0f, -0.45f);
             if (WinterCookies.Blocked(front, 0.3f, fullMask) || !WinterCookies.Clear(p, front, mask)) { rejFree++; return false; }
             if (Near(avoid, foot, 1.3f) || Near(avoid, front, 1.1f) || Near(doors, foot, 1.6f) || Near(farAvoid, foot, 2.4f) || Near(farAvoid, front, 2.2f)) { rejNear++; return false; }
             int tier = 0;
-            var box = new Bounds(new Vector3(foot.x, foot.y + Height * 0.5f, 0f), new Vector3(Width * 0.9f, Height, 100f));
+            var box = new Bounds(Fast.V3(foot.x, foot.y + Height * 0.5f, 0f), Fast.V3(Width * 0.9f, Height, 100f));
             foreach (var b in props) {
-                var bb = new Bounds(new Vector3(b.center.x, b.center.y, 0f), new Vector3(b.size.x, b.size.y, 100f));
+                var bb = new Bounds(Fast.V3(b.center.x, b.center.y, 0f), Fast.V3(b.size.x, b.size.y, 100f));
                 if (bb.Intersects(box)) { tier = 1; break; }
             }
             if (tier == 1) {
@@ -220,21 +221,21 @@ namespace UnknownsColdCase {
             c = default;
             if (!FirstHit(p, dir, 6f, mask, out var hit) || !IsWall(hit.collider) || Mathf.Abs(hit.normal.x) < 0.8f) return false;
             float wx = hit.point.x;
-            var foot = new Vector2(wx - dir.x * (Width * 0.5f + 0.08f), p.y);
+            var foot = Fast.V2(wx - dir.x * (Width * 0.5f + 0.08f), p.y);
             foreach (float dy in new[] { -0.3f, 0.3f }) {
-                var from = new Vector2(foot.x, foot.y + dy);
+                var from = Fast.V2(foot.x, foot.y + dy);
                 if (!FirstHit(from, dir, 1.2f, mask, out var h2) || !IsWall(h2.collider) || Mathf.Abs(h2.point.x - wx) > 0.08f) return false;
             }
-            if (WinterCookies.Blocked(foot, 0.25f, fullMask) || WinterCookies.Blocked(foot + new Vector2(0f, 0.45f), 0.2f, fullMask)
+            if (WinterCookies.Blocked(foot, 0.25f, fullMask) || WinterCookies.Blocked(foot + Fast.V2(0f, 0.45f), 0.2f, fullMask)
                 || WinterCookies.Blocked(foot - dir * 1.0f, 0.32f, fullMask)) return false;
-            var front = foot - dir * 0.5f + new Vector2(0f, -0.15f);
+            var front = foot - dir * 0.5f + Fast.V2(0f, -0.15f);
             if (!WinterCookies.Clear(p, front, mask)) return false;
             if (Near(avoid, foot, 1.3f) || Near(doors, foot, 1.6f) || Near(farAvoid, foot, 2.4f) || Near(farAvoid, front, 2.2f)) return false;
             // Hollowmere (Feedback 29.10. abends, n04): auch an den Seitenwaenden keine Kiste hinter einem Wandbild oder Moebel
             if (MapKey() == WinterManor.Key) {
-                var box = new Bounds(new Vector3(foot.x, foot.y + Height * 0.5f, 0f), new Vector3(Width * 0.9f, Height, 100f));
+                var box = new Bounds(Fast.V3(foot.x, foot.y + Height * 0.5f, 0f), Fast.V3(Width * 0.9f, Height, 100f));
                 foreach (var b in props) {
-                    var bb = new Bounds(new Vector3(b.center.x, b.center.y, 0f), new Vector3(b.size.x, b.size.y, 100f));
+                    var bb = new Bounds(Fast.V3(b.center.x, b.center.y, 0f), Fast.V3(b.size.x, b.size.y, 100f));
                     if (bb.Intersects(box)) { rejProp++; return false; }
                 }
             }
@@ -393,7 +394,7 @@ namespace UnknownsColdCase {
                 if (ph != WinterCookies.phase) return;
                 var cab = cabinets.FirstOrDefault(c => c.Index == idx);
                 if (cab == null || cab.Open) return;                                      // nobody empties a cabinet twice
-                float d = Vector2.Distance(p.GetTruePosition(), cab.Pos);
+                float d = Fast.Dist(p.GetTruePosition(), cab.Pos);
                 if (d > SearchRange() + 0.9f) {                                           // latency slack like HostEat
                     ColdCasePlugin.Logger?.LogInfo(FormattableString.Invariant($"{LogPrefix} search of cabinet {idx} by {p.Data?.PlayerName} refused: {d:F2} away"));
                     return;
@@ -436,16 +437,17 @@ namespace UnknownsColdCase {
         internal static Cabinet SearchingCabinet => searching;
 
         /// <summary>The closed cabinet the local player could search right now (or the one being searched).</summary>
-        internal static Cabinet Target(PlayerControl lp) {
-            if (cabinets.Count == 0 || lp == null) return null;
-            var me = lp.GetTruePosition();
+        internal static Cabinet Target(PlayerControl lp) => cabinets.Count == 0 || lp == null ? null : Target(lp.GetTruePosition());
+
+        internal static Cabinet Target(Vector2 me) {
+            if (cabinets.Count == 0) return null;
             float range = SearchRange();
-            if (searching != null && !searching.Open && Vector2.Distance(me, searching.Pos) <= range) return searching;
+            if (searching != null && !searching.Open && Fast.Dist(me, searching.Pos) <= range) return searching;
             Cabinet best = null;
             float bd = range;
             foreach (var c in cabinets) {
                 if (c.Open || c.Pending) continue;
-                float d = Vector2.Distance(me, c.Pos);
+                float d = Fast.Dist(me, c.Pos);
                 if (d <= bd) { bd = d; best = c; }
             }
             return best;
@@ -497,7 +499,7 @@ namespace UnknownsColdCase {
                 if (!WinterCookies.IsAlive(lp)) why = "death";
                 else if (WinterCookies.InMeeting()) why = "meeting";
                 else if (searching.Open) why = "opened by someone else";
-                else if (Vector2.Distance(lp.GetTruePosition(), searchFrom) > 0.1f) why = "moved";
+                else if (Fast.Dist(lp.GetTruePosition(), searchFrom) > 0.1f) why = "moved";
                 else if (target != searching) why = "out of reach" + VanillaTarget(ub);
                 else if (!held) why = "released";
                 if (why != null) CancelSearch(why);
@@ -512,14 +514,16 @@ namespace UnknownsColdCase {
                 else if (Input.GetMouseButtonDown(0) && OverButton(ub)) { mouseDownAt = now; Start(target, Source.Mouse); }
             }
             foreach (var c in cabinets) {
-                if (c.GlowSr == null) continue;
+                if (c != searching && !c.GlowOn && now >= c.GlowUntil) continue;       // dark and staying dark
+                if (!Fast.Alive(c.GlowSr)) continue;
                 // the glow lies over the cabinet while it is being searched (growing with the progress) and fades
                 // over the open cabinet afterwards
                 float a = 0f;
                 if (c == searching) a = (0.35f + 0.65f * Progress) * (0.85f + 0.15f * Mathf.Sin(now * 9f));
                 else if (now < c.GlowUntil) a = Mathf.Clamp01((c.GlowUntil - now) / 1.2f);
-                c.GlowSr.enabled = a > 0.01f;
-                if (a > 0.01f) c.GlowSr.color = new Color(1f, 1f, 1f, a);
+                bool glow = a > 0.01f;
+                if (glow != c.GlowOn) { c.GlowOn = glow; c.GlowSr.enabled = glow; }
+                if (glow) c.GlowSr.color = Fast.Rgba(1f, 1f, 1f, a);
             }
             TickBar();
         }
@@ -545,7 +549,10 @@ namespace UnknownsColdCase {
 
         // ---- progress bar over the cabinet (UI layer, above the light system's shadow) ----
         private static SpriteRenderer barBack, barFill;
+        private static bool barOn;
         private static void ShowBar(bool on) {
+            if (on == barOn) return;
+            barOn = on;
             if (barBack != null) barBack.enabled = on;
             if (barFill != null) barFill.enabled = on;
         }
@@ -555,16 +562,17 @@ namespace UnknownsColdCase {
             if (barBack == null) {
                 barBack = CookieFx.UiSr("CookieSearchBarBack", CookieFx.Pixel(), 310);
                 barFill = CookieFx.UiSr("CookieSearchBarFill", CookieFx.Pixel(), 311);
-                barBack.color = new Color(0.06f, 0.04f, 0.08f, 0.85f);
+                barBack.color = Fast.Rgba(0.06f, 0.04f, 0.08f, 0.85f);
                 barFill.color = WinterCookies.Theme;
+                barOn = true;                                   // new renderers start visible
             }
-            if (!CookieFx.ToUi(new Vector3(searching.Pos.x, searching.Pos.y + Height + 0.18f, 0f), out var ui)) { ShowBar(false); return; }
+            if (!CookieFx.ToUi(Fast.V3(searching.Pos.x, searching.Pos.y + Height + 0.18f, 0f), out var ui)) { ShowBar(false); return; }
             float u = CookieFx.UiPerWorld();
             float w = 0.78f * u, h = 0.11f * u, p = Progress;
-            barBack.transform.position = new Vector3(ui.x, ui.y, -55f);
-            barBack.transform.localScale = new Vector3(w + 0.04f * u, h + 0.04f * u, 1f);
-            barFill.transform.position = new Vector3(ui.x - w * 0.5f + w * p * 0.5f, ui.y, -56f);
-            barFill.transform.localScale = new Vector3(Mathf.Max(0.0001f, w * p), h, 1f);
+            barBack.transform.position = Fast.V3(ui.x, ui.y, -55f);
+            barBack.transform.localScale = Fast.V3(w + 0.04f * u, h + 0.04f * u, 1f);
+            barFill.transform.position = Fast.V3(ui.x - w * 0.5f + w * p * 0.5f, ui.y, -56f);
+            barFill.transform.localScale = Fast.V3(Mathf.Max(0.0001f, w * p), h, 1f);
             ShowBar(true);
         }
 
@@ -589,7 +597,7 @@ namespace UnknownsColdCase {
                 var gsr = g.AddComponent<SpriteRenderer>();
                 gsr.sprite = CabSprite(style, 2);
                 gsr.enabled = false;
-                c.Go = go; c.Sr = sr; c.GlowSr = gsr;
+                c.Go = go; c.Sr = sr; c.GlowSr = gsr; c.GlowOn = gsr != null && gsr.enabled;
             }
         }
 
@@ -786,14 +794,14 @@ namespace UnknownsColdCase {
         // the highlight around the carcass when the cabinet is the Use target
         private static void DrawGlow(CookieFx.Canvas cv) {
             var sil = new CookieFx.Canvas((int)PicW, (int)PicH);
-            sil.Rect(14f, 12f, 146f, 192f, Color.white);
+            sil.Rect(14f, 12f, 146f, 192f, Fast.White);
             var rim = new CookieFx.Canvas((int)PicW, (int)PicH);
             Array.Copy(sil.Px, rim.Px, sil.Px.Length);
             rim.Outline(C(1f, 0.72f, 0.25f, 1f), 6);
             for (int i = 0; i < rim.Px.Length; i++) {
                 if (sil.Px[i].a > 0.01f) { rim.Px[i] = C(1f, 0.72f, 0.25f, 0f); continue; }
                 var q = rim.Px[i];
-                cv.Px[i] = new Color(q.r, q.g, q.b, q.a * 0.9f);
+                cv.Px[i] = Fast.Rgba(q.r, q.g, q.b, q.a * 0.9f);
             }
         }
 

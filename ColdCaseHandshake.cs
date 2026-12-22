@@ -140,8 +140,8 @@ namespace UnknownsColdCase {
         internal static bool HostHasColdCase() {
             try {
                 var ac = AmongUsClient.Instance;
-                if (ac == null) return false;
-                return ac.AmHost || FreePlay() || peers.ContainsKey(ac.HostId);
+                if (!Fast.Alive(ac)) return false;
+                return ac.AmHost || ac.NetworkMode == NetworkModes.FreePlay || peers.ContainsKey(ac.HostId);
             } catch { return false; }
         }
 
@@ -198,12 +198,12 @@ namespace UnknownsColdCase {
             [HarmonyPriority(Priority.Low - 2)]           // after the warnings of other mods in the same text
             public static void Postfix(GameStartManager __instance) {
                 try {
-                    if (PlayerControl.LocalPlayer != null && (!sent || lastPacks != WinterCostumes.HatsRegistered)) {
+                    if ((!sent || lastPacks != WinterCostumes.HatsRegistered) && PlayerControl.LocalPlayer != null) {
                         lastPacks = WinterCostumes.HatsRegistered;
                         SendHello();
                     }
                     var ac = AmongUsClient.Instance;
-                    if (ac == null || !ac.AmHost || __instance.startState == GameStartManager.StartingStates.Countdown) return;
+                    if (!Fast.Alive(ac) || !ac.AmHost || __instance.startState == GameStartManager.StartingStates.Countdown) return;
                     if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 0.5f; blockers = Blockers(); }
                     if (blockers.Count == 0) return;
                     var text = __instance.GameStartText;

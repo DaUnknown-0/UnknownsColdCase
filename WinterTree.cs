@@ -31,6 +31,9 @@ namespace UnknownsColdCase {
         private static readonly Dictionary<byte, (GameObject go, float born)> baubles = new();
         private static readonly Dictionary<byte, float> holds = new();
         private static readonly List<(Transform t, float born)> sparks = new();
+        private static readonly HashSet<byte> present = new();
+        private static float grownUpTo = -1f;
+        private static bool dark;                    // star and glow show the unfinished tree
         private static bool complete;
         private static float completeAt, nextSpark;
         private static Sprite treeSprite, baubleSprite, shineSprite, starSprite, glowSprite, sparkSprite;
@@ -49,24 +52,28 @@ namespace UnknownsColdCase {
         }
 
         private static bool Wanted() {
-            if (!WinterExtras.On(Tree, true) || PlayerControl.LocalPlayer == null) return false;
-            if (DiagForce) return true;
-            return WinterExtras.InLobby() && ColdCaseHandshake.HostHasColdCase();
+            if (!WinterExtras.On(Tree, true)) return false;
+            if (DiagForce) return ColdCaseFrame.Me is not null;
+            return ColdCaseFrame.InLobby && ColdCaseFrame.HostHasMod;
         }
 
         private static void Log(string s) => ColdCasePlugin.Logger?.LogInfo("[ColdCase/Extras] tree: " + s);
 
         internal static void Tick(float dt) {
-            if (!Wanted()) { if (root != null || baubles.Count > 0) Remove(); return; }
-            if (root == null) Build();
-            if (root == null) return;
-            var present = new HashSet<byte>();
-            foreach (var p in PlayerControl.AllPlayerControls) {
-                if (p == null || p.Data == null || p.Data.Disconnected) continue;
-                byte id = p.PlayerId;
+            if (!Wanted()) { if (root is not null || baubles.Count > 0) Remove(); return; }
+            if (!Fast.Alive(root)) Build();
+            if (!Fast.Alive(root)) return;
+            present.Clear();
+            var players = ColdCaseFrame.Players;
+            for (int n = 0; n < ColdCaseFrame.PlayerCount; n++) {
+                byte id = players[n].Id;
+                if (baubles.ContainsKey(id) && players[n].Alive) { present.Add(id); continue; }
+                var p = players[n].Pc;
+                var data = p.Data;
+                if (!Fast.Alive(data) || data.Disconnected) continue;
                 present.Add(id);
                 if (baubles.ContainsKey(id)) continue;
-                bool near = Vector2.Distance(p.GetTruePosition(), at) <= Reach;
+                bool near = Fast.Dist(players[n].Pos, at) <= Reach;
                 float h = near ? (holds.TryGetValue(id, out var o) ? o : 0f) + dt : 0f;
                 holds[id] = h;
                 if (h >= Hold) HangBauble(p);
@@ -92,6 +99,7 @@ namespace UnknownsColdCase {
         private static void Build() {
             at = DiagForce ? DiagAt : LobbySpot();
             root = new GameObject("ColdCase_LobbyTree") { layer = 11 };
+            dark = false;
             if (!DiagForce && LobbyBehaviour.Instance != null) root.transform.SetParent(LobbyBehaviour.Instance.transform, false);
             // the trunk stands where "at" is; the tree is sorted like a player standing there
             root.transform.position = new Vector3(at.x, at.y + 0.05f, (at.y + 0.05f) / 1000f + 0.0004f);
@@ -122,13 +130,13 @@ namespace UnknownsColdCase {
             var slot = Slot(id);
             var go = new GameObject("bauble") { layer = 11 };
             go.transform.SetParent(root.transform, false);
-            go.transform.localPosition = new Vector3(slot.x, slot.y, -0.0001f - id * 0.000001f);
+            go.transform.localPosition = Fast.V3(slot.x, slot.y, -0.0001f - id * 0.000001f);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = BaubleSprite();
             try { sr.color = Palette.PlayerColors[Mathf.Clamp(p.Data.DefaultOutfit.ColorId, 0, Palette.PlayerColors.Length - 1)]; } catch { }
             var sh = new GameObject("shine") { layer = 11 };
             sh.transform.SetParent(go.transform, false);
-            sh.transform.localPosition = new Vector3(0f, 0f, -0.00005f);
+            sh.transform.localPosition = Fast.V3(0f, 0f, -0.00005f);
             sh.AddComponent<SpriteRenderer>().sprite = ShineSprite();
             baubles[id] = (go, Time.time);
             Log($"{p.Data?.PlayerName} ({id}) hangs a bauble");
@@ -158,37 +166,40 @@ namespace UnknownsColdCase {
         private static Vector2 Slot(byte id) => Slots[id % Slots.Length];
 
         private static void Animate() {
-            float now = Time.time;
+            float now = ColdCaseFrame.Now;
             foreach (var b in baubles.Values) {
-                if (b.go == null) continue;
+                if (b.born <= grownUpTo || !Fast.Alive(b.go)) continue;
                 float k = Mathf.Clamp01((now - b.born) / 0.35f);
                 float pop = k < 1f ? Mathf.Sin(k * Mathf.PI) * 0.35f + k : 1f;
-                b.go.transform.localScale = Vector3.one * pop;
+                b.go.transform.localScale = Fast.V3(pop, pop, pop);
             }
+            grownUpTo = now - 0.35f;                     // these have been shown at full size
             if (complete) {
+                dark = false;
                 float k = Mathf.Clamp01((now - completeAt) / 0.8f);
-                starSr.color = Color.Lerp(new Color(0.55f, 0.55f, 0.5f), new Color(1f, 0.86f, 0.25f), k);
+                starSr.color = Color.Lerp(Fast.Rgba(0.55f, 0.55f, 0.5f), Fast.Rgba(1f, 0.86f, 0.25f), k);
                 float pulse = 0.75f + 0.25f * Mathf.Sin(now * 3f);
-                glowSr.color = new Color(1f, 0.9f, 0.5f, k * 0.8f * pulse);
-                glowSr.transform.localScale = Vector3.one * (0.9f + 0.15f * Mathf.Sin(now * 3f));
+                glowSr.color = Fast.Rgba(1f, 0.9f, 0.5f, k * 0.8f * pulse);
+                glowSr.transform.localScale = Fast.One3 * (0.9f + 0.15f * Mathf.Sin(now * 3f));
                 if (now >= nextSpark) {
                     nextSpark = now + 0.18f;
                     var s = new GameObject("spark") { layer = 11 };
                     s.transform.SetParent(root.transform, false);
                     float y = 0.3f + (float)rnd.NextDouble() * 1.8f, w = (TreeH - y) / TreeH * 0.75f;
-                    s.transform.localPosition = new Vector3(((float)rnd.NextDouble() * 2f - 1f) * w, y, -0.0002f);
+                    s.transform.localPosition = Fast.V3(((float)rnd.NextDouble() * 2f - 1f) * w, y, -0.0002f);
                     s.AddComponent<SpriteRenderer>().sprite = SparkSprite();
                     sparks.Add((s.transform, now));
                 }
-            } else {
-                starSr.color = new Color(0.55f, 0.55f, 0.5f);
-                glowSr.color = new Color(1f, 0.9f, 0.5f, 0f);
+            } else if (!dark) {
+                dark = true;
+                starSr.color = Fast.Rgba(0.55f, 0.55f, 0.5f);
+                glowSr.color = Fast.Rgba(1f, 0.9f, 0.5f, 0f);
             }
             for (int i = sparks.Count - 1; i >= 0; i--) {
                 var (t, born) = sparks[i];
                 float k = (now - born) / 0.7f;
                 if (t == null || k >= 1f) { if (t != null) UnityEngine.Object.Destroy(t.gameObject); sparks.RemoveAt(i); continue; }
-                t.localScale = Vector3.one * Mathf.Sin(k * Mathf.PI);
+                t.localScale = Fast.One3 * Mathf.Sin(k * Mathf.PI);
             }
         }
 

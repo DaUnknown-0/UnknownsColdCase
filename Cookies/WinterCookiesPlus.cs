@@ -371,7 +371,7 @@ namespace UnknownsColdCase {
                     if (__instance.name.StartsWith("JackInTheBoxVent_")) return;
                     couldUse = o.CanMove || o.inVent;
                     Vector3 center = o.Collider.bounds.center, at = __instance.transform.position;
-                    float d = Vector2.Distance(center, at);
+                    float d = Fast.Dist(center, at);
                     canUse = couldUse && d <= __instance.UsableDistance && !PhysicsHelpers.AnythingBetween(o.Collider, center, at, Constants.ShipOnlyMask, false);
                     __result = d;
                 } catch { }
@@ -586,7 +586,7 @@ namespace UnknownsColdCase {
         private static CustomButton cookieButton, bagButton;
         private static Sprite homeSprite, trickSprite;
 
-        private static bool WantsHome(PlayerControl lp) => WinterCookies.IsAlive(lp) && WinterCookies.Has(lp.PlayerId, CookieEffect.HomingHumbug);
+        private static bool WantsHome(PlayerControl lp) => WinterCookies.active.Count > 0 && WinterCookies.Has(lp.PlayerId, CookieEffect.HomingHumbug) && WinterCookies.IsAlive(lp);
 
         // No snap halfway up a ladder, on a zipline or a moving platform (Airship, Fungle): the other clients keep the
         // ride going and the player ends up in two places (audit 21.10.; CanMove alone does not say so for sure).
@@ -601,7 +601,10 @@ namespace UnknownsColdCase {
                 try {
                     cookieButton = new CustomButton(
                         OnButton,
-                        () => { var lp = PlayerControl.LocalPlayer; return lp != null && (WantsHome(lp) || CanTrick(lp)); },
+                        () => {
+                            if (WinterCookies.active.Count == 0 && !(CookieSettings.Current.Trick && WinterCookies.On())) return false;
+                            var lp = PlayerControl.LocalPlayer; return lp != null && (WantsHome(lp) || CanTrick(lp));
+                        },
                         () => { var lp = PlayerControl.LocalPlayer; return lp != null && FreeToSnap(lp) && !(WantsHome(lp) && IsSubmerged()); },
                         () => { if (cookieButton != null) cookieButton.Timer = 0f; },
                         TrickSprite(), CustomButton.ButtonPositions.lowerRowLeft, __instance, null, false, "TRICK");
@@ -612,10 +615,10 @@ namespace UnknownsColdCase {
                     // the bag: left of TOR's upper row (upperRowFarLeft is -3, nothing of TOR sits at -4)
                     bagButton = new CustomButton(
                         CookieBagMenu.Toggle,
-                        () => { var lp = PlayerControl.LocalPlayer; return lp != null && WinterCookies.On() && BagOn() && WinterCookies.IsAlive(lp) && BagCount(lp.PlayerId) > 0; },
+                        () => { if (!BagOn() || !WinterCookies.On() || bags.Count == 0) return false; var lp = PlayerControl.LocalPlayer; return lp != null && WinterCookies.IsAlive(lp) && BagCount(lp.PlayerId) > 0; },
                         () => !WinterCookies.InMeeting(),
                         () => { if (bagButton != null) bagButton.Timer = 0f; CookieBagMenu.Close(); },
-                        CookieFx.MenuIcon(), new Vector3(-4f, 1f, 0f), __instance, null, false, "BAG");
+                        CookieFx.MenuIcon(), Fast.V3(-4f, 1f, 0f), __instance, null, false, "BAG");
                     bagButton.MaxTimer = 0f;
                     bagButton.Timer = 0f;
                 } catch (Exception e) { ColdCasePlugin.Logger?.LogError($"{LogPrefix} bag button failed: {e}"); }
@@ -624,18 +627,32 @@ namespace UnknownsColdCase {
 
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
         static class ButtonLookPatch {
+            private static CustomButton shownFor;
+            private static bool shownHome, shownDe;
+            private static int shownBag = -1;
             [HarmonyPriority(Priority.Last)]                // after TOR's own button update in the same HudManager.Update
             public static void Postfix() {
                 try {
-                    var lp = PlayerControl.LocalPlayer;
-                    if (cookieButton == null || lp == null) return;
-                    bool de = WinterCookies.De();
-                    if (WantsHome(lp)) { cookieButton.Sprite = HomeSprite(); cookieButton.buttonText = de ? "HEIM" : "HOME"; }
-                    else { cookieButton.Sprite = TrickSprite(); cookieButton.buttonText = "TRICK"; }
+                    if (cookieButton == null) return;
+                    var lp = ColdCaseFrame.Me;
+                    if (lp is null) return;
+                    bool de = WinterCookies.De(), home = WantsHome(lp);
+                    if (shownFor != cookieButton || shownHome != home || shownDe != de) {
+                        shownFor = cookieButton; shownHome = home; shownDe = de; shownBag = -1;
+                        cookieButton.Sprite = home ? HomeSprite() : TrickSprite();
+                        cookieButton.buttonText = home ? (de ? "HEIM" : "HOME") : "TRICK";
+                    }
                     if (bagButton != null) {
-                        int n = BagCount(lp.PlayerId);
-                        bagButton.buttonText = (de ? "TÜTE" : "BAG") + $" ({n})";
-                        if (bagButton.HasButton != null && !bagButton.HasButton()) bagButton.setActive(false);   // an empty bag: gone, not greyed
+                        int n = bags.Count == 0 ? 0 : BagCount(lp.PlayerId);
+                        if (n != shownBag) {
+                            shownBag = n;
+                            bagButton.buttonText = (de ? "TÜTE" : "BAG") + $" ({n})";
+                        }
+                        // an empty bag: gone, not greyed
+                        if (bagButton.HasButton != null && !bagButton.HasButton()) {
+                            var go = bagButton.actionButtonGameObject;
+                            if (Fast.Alive(go) && go.activeSelf) bagButton.setActive(false);
+                        }
                     }
                 } catch { }
             }
@@ -715,15 +732,15 @@ namespace UnknownsColdCase {
         internal static void Tick(bool meeting) {
             CookieBagMenu.Tick(meeting);
             if (stuckUntil.Count > 0)
-                foreach (var id in KeysOf(stuckUntil)) if (Time.time >= stuckUntil[id]) stuckUntil.Remove(id);
+                foreach (var id in KeysOf(stuckUntil)) if (ColdCaseFrame.Now >= stuckUntil[id]) stuckUntil.Remove(id);
             TickWrappers(meeting);
             if (meeting) {
                 ClearScreen();
                 PostTattle();
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
-            if (lp == null) return;
+            var lp = ColdCaseFrame.Me;
+            if (lp is null) return;
             var mine = WinterCookies.active.TryGetValue(lp.PlayerId, out var l) ? l : null;
             TickCompass(HasFx(mine, CookieEffect.ReindeerCompass) ? lp : null);
             TickFizz(HasFx(mine, CookieEffect.FizzPop) ? lp : null);
@@ -777,15 +794,16 @@ namespace UnknownsColdCase {
             if (Time.time >= compassSearch) {
                 compassSearch = Time.time + 0.25f;
                 PlayerControl best = null; float bd = float.MaxValue;
-                foreach (var p in PlayerControl.AllPlayerControls.ToArray()) {
-                    if (p == null || p == lp || !WinterCookies.IsAlive(p)) continue;
-                    float d = Vector2.Distance(lp.GetTruePosition(), p.GetTruePosition());
-                    if (d < bd) { bd = d; best = p; }
+                var all = ColdCaseFrame.Players;
+                for (int i = 0; i < ColdCaseFrame.PlayerCount; i++) {
+                    if (all[i].Me || !all[i].Alive) continue;
+                    float d = Fast.Dist(ColdCaseFrame.MePos, all[i].Pos);
+                    if (d < bd) { bd = d; best = all[i].Pc; }
                 }
                 if (best == null) { TickCompass(null); return; }
                 compassTarget = best.transform.position;
             }
-            if (compass == null) compass = new Arrow(new Color(1f, 0.78f, 0.25f));
+            if (compass == null) compass = new Arrow(Fast.Rgba(1f, 0.78f, 0.25f));
             compass.Update(compassTarget);
             compass.arrow.SetActive(true);
         }
@@ -796,8 +814,9 @@ namespace UnknownsColdCase {
             if (lp == null || Time.time < fizzNext) return;
             fizzNext = Time.time + Mathf.Max(0.25f, Detective.footprintIntervall);
             try {
-                foreach (var p in PlayerControl.AllPlayerControls.ToArray())
-                    if (p != null && p != lp && WinterCookies.IsAlive(p) && !p.inVent) FootprintHolder.Instance.MakeFootprint(p);
+                var all = ColdCaseFrame.Players;
+                for (int i = 0; i < ColdCaseFrame.PlayerCount; i++)
+                    if (!all[i].Me && all[i].Alive && !all[i].InVent) FootprintHolder.Instance.MakeFootprint(all[i].Pc);
             } catch (Exception e) { ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} footprints: {e.Message}"); fizzNext = Time.time + 5f; }
         }
 
@@ -807,7 +826,7 @@ namespace UnknownsColdCase {
         private static float frostSince = -1f;
         private static void TickFrost(bool want) {
             if (!want) {
-                if (frostSr != null) frostSr.enabled = false;
+                if (frostSince >= 0f && Fast.Alive(frostSr)) frostSr.enabled = false;
                 frostSince = -1f;
                 return;
             }
@@ -815,7 +834,7 @@ namespace UnknownsColdCase {
             if (frostSr == null) frostSr = CookieFx.UiSr("CookieFrost", FrostSprite(), 155);
             CookieFx.Cover(frostSr, -47f);
             float a = Mathf.Clamp01((Time.time - frostSince) / 0.25f);
-            frostSr.color = new Color(1f, 1f, 1f, 0.85f * a);
+            frostSr.color = Fast.Rgba(1f, 1f, 1f, 0.85f * a);
             frostSr.enabled = true;
         }
 
@@ -830,13 +849,13 @@ namespace UnknownsColdCase {
                     float edge = Mathf.Max(dx, dy);
                     float n = (float)noise.NextDouble();
                     float a = Mathf.Clamp01((edge - 0.62f) / 0.38f + (n - 0.5f) * 0.25f);
-                    px[y * w + x] = new Color(0.82f, 0.93f, 1f, a * a);
+                    px[y * w + x] = Fast.Rgba(0.82f, 0.93f, 1f, a * a);
                 }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-            tex.SetPixels(px);
+            Fast.Pixels(tex, px);
             tex.Apply(false, false);
-            frostSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), h);       // 1 unit high
+            frostSprite = Sprite.Create(tex, new Rect(0, 0, w, h), Fast.V2(0.5f, 0.5f), h);       // 1 unit high
             frostSprite.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return frostSprite;
         }
@@ -844,17 +863,20 @@ namespace UnknownsColdCase {
         // ---- Tattletale Taffy, live part: the impostors get an arrow to the eater for 10 s ----
         private static readonly Dictionary<byte, Arrow> tattleArrows = new();
         private static void TickTattleArrows(PlayerControl lp) {
+            bool any = false;
+            foreach (var kv in WinterCookies.active) if (HasFx(kv.Value, CookieEffect.TattletaleTaffy)) { any = true; break; }
+            if (!any && tattleArrows.Count == 0) return;
             var want = wantBuf; want.Clear();
-            if (WinterCookies.IsImp(lp) && WinterCookies.IsAlive(lp)) {
+            if (any && WinterCookies.IsImp(lp) && WinterCookies.IsAlive(lp)) {
                 foreach (var kv in WinterCookies.active) {
                     if (kv.Key == lp.PlayerId) continue;
-                    var a = kv.Value.FirstOrDefault(x => x.Fx == CookieEffect.TattletaleTaffy);
+                    var a = CookieFx.FirstFx(kv.Value, CookieEffect.TattletaleTaffy);
                     if (a == null || Time.time - a.Started > 10f) continue;
                     var p = Helpers.playerById(kv.Key);
                     if (!WinterCookies.IsAlive(p)) continue;
                     want.Add(kv.Key);
                     if (!tattleArrows.TryGetValue(kv.Key, out var arrow) || arrow == null || arrow.arrow == null) {
-                        arrow = new Arrow(new Color(1f, 0.25f, 0.25f));
+                        arrow = new Arrow(Fast.Rgba(1f, 0.25f, 0.25f));
                         tattleArrows[kv.Key] = arrow;
                     }
                     arrow.Update(p.transform.position);
@@ -897,18 +919,19 @@ namespace UnknownsColdCase {
         // ---- Sticky Toffee (every client): a caramel glow under the stuck killer while it lasts ----
         private static readonly Dictionary<byte, SpriteRenderer> stickyGlows = new();
         private static void TickSticky(PlayerControl lp) {
+            if (stuckUntil.Count == 0 && stickyGlows.Count == 0) return;
             var want = wantBuf; want.Clear();
             float k = CookieFx.UiPerWorld();
             foreach (var kv in stuckUntil) {
-                var p = Helpers.playerById(kv.Key);
-                if (!WinterCookies.IsAlive(p) || p.inVent || Time.time >= kv.Value) continue;
-                if (p != lp && Vector2.Distance(p.GetTruePosition(), lp.GetTruePosition()) > 6f) continue;
-                if (!CookieFx.ToUi((Vector3)p.GetTruePosition() + new Vector3(0f, 0.05f, 0f), out var ui)) continue;
+                ref readonly var p = ref ColdCaseFrame.Find(kv.Key);
+                if (!p.Alive || p.InVent || ColdCaseFrame.Now >= kv.Value) continue;
+                if (!p.Me && Fast.Dist(p.Pos, ColdCaseFrame.MePos) > 6f) continue;
+                if (!CookieFx.ToUi(Fast.V3(p.Pos.x, p.Pos.y + 0.05f, 0f), out var ui)) continue;
                 want.Add(kv.Key);
                 if (!stickyGlows.TryGetValue(kv.Key, out var sr) || sr == null) { sr = CookieFx.UiSr("sticky" + kv.Key, CookieFx.Glow(), 184); stickyGlows[kv.Key] = sr; }
-                sr.transform.position = ui + new Vector3(0f, 0f, 0.5f);
-                sr.transform.localScale = new Vector3(1.5f, 0.6f, 1f) * k;
-                sr.color = new Color(0.78f, 0.45f, 0.12f, 0.6f);
+                sr.transform.position = ui + Fast.V3(0f, 0f, 0.5f);
+                sr.transform.localScale = Fast.V3(1.5f, 0.6f, 1f) * k;
+                sr.color = Fast.Rgba(0.78f, 0.45f, 0.12f, 0.6f);
                 sr.enabled = true;
             }
             foreach (var id in KeysOf(stickyGlows)) {
@@ -925,20 +948,20 @@ namespace UnknownsColdCase {
         private const float WrapperLife = 25f;
 
         private static void TickWrappers(bool meeting) {
-            float t = Time.time;
+            float t = ColdCaseFrame.Now;
             if (!meeting) {
                 foreach (var kv in WinterCookies.active) {
                     if (!HasFx(kv.Value, CookieEffect.WrapperTrail)) continue;
-                    var p = Helpers.playerById(kv.Key);
-                    if (!WinterCookies.IsAlive(p) || p.inVent) continue;
-                    var at = p.GetTruePosition();
-                    if (lastDrop.TryGetValue(kv.Key, out var last) && (at - last).sqrMagnitude < 0.9f * 0.9f) continue;
+                    ref readonly var p = ref ColdCaseFrame.Find(kv.Key);
+                    if (!p.Alive || p.InVent) continue;
+                    var at = p.Pos;
+                    if (lastDrop.TryGetValue(kv.Key, out var last) && Fast.Sq(at, last) < 0.9f * 0.9f) continue;
                     lastDrop[kv.Key] = at;
                     if (wrappers.Count >= 150) { if (wrappers[0].sr != null) UnityEngine.Object.Destroy(wrappers[0].sr.gameObject); wrappers.RemoveAt(0); }
                     var go = new GameObject("wrapper") { layer = 11 };
-                    var pos = at + new Vector2((float)rnd.NextDouble() * 0.2f - 0.1f, (float)rnd.NextDouble() * 0.1f - 0.05f);
-                    go.transform.position = new Vector3(pos.x, pos.y, pos.y / 1000f + 0.0008f);
-                    go.transform.rotation = Quaternion.Euler(0f, 0f, (float)rnd.NextDouble() * 360f);
+                    var pos = at + Fast.V2((float)rnd.NextDouble() * 0.2f - 0.1f, (float)rnd.NextDouble() * 0.1f - 0.05f);
+                    go.transform.position = Fast.V3(pos.x, pos.y, pos.y / 1000f + 0.0008f);
+                    go.transform.rotation = Fast.RotZ((float)rnd.NextDouble() * 360f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = Wrapper(rnd.Next(3));
                     wrappers.Add((sr, t));
@@ -947,8 +970,9 @@ namespace UnknownsColdCase {
             for (int i = wrappers.Count - 1; i >= 0; i--) {
                 var w = wrappers[i];
                 float age = t - w.born;
-                if (w.sr == null || age > WrapperLife) { if (w.sr != null) UnityEngine.Object.Destroy(w.sr.gameObject); wrappers.RemoveAt(i); continue; }
-                w.sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01((WrapperLife - age) / 5f));
+                bool alive = Fast.Alive(w.sr);
+                if (!alive || age > WrapperLife) { if (alive) UnityEngine.Object.Destroy(w.sr.gameObject); wrappers.RemoveAt(i); continue; }
+                if (age > WrapperLife - 5f) w.sr.color = Fast.Rgba(1f, 1f, 1f, Mathf.Clamp01((WrapperLife - age) / 5f));
             }
         }
 
@@ -968,7 +992,7 @@ namespace UnknownsColdCase {
                     c.Disc(32, 12, 1.6f, col);
                     c.Disc(15, 6, 1.5f, dark);
                     c.Outline(CookieFx.C(0.08f, 0.04f, 0.1f), 1);
-                    wrapperSprites[i] = Sprite.Create(c.ToTexture("cookie_wrapper" + i), new Rect(0, 0, 40, 24), new Vector2(0.5f, 0.5f), 40f / 0.3f);
+                    wrapperSprites[i] = Sprite.Create(c.ToTexture("cookie_wrapper" + i), new Rect(0, 0, 40, 24), Fast.V2(0.5f, 0.5f), 40f / 0.3f);
                     wrapperSprites[i].hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
                 }
             }
@@ -1040,7 +1064,7 @@ namespace UnknownsColdCase {
         }
 
         internal static void Tick(bool meeting) {
-            if (root == null) return;
+            if (!Fast.Alive(root)) return;
             var lp = PlayerControl.LocalPlayer;
             int n = lp != null ? CookiePlus.BagCount(lp.PlayerId) : 0;
             if (meeting || !WinterCookies.IsAlive(lp) || n == 0) { Close(); return; }

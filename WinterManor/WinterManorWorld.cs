@@ -20,26 +20,22 @@ namespace UnknownsColdCase;
 internal sealed class WinterManorWorld : IAtlasMapWorld
 {
     // Drinnen in Weltmetern (villa_layout: Haus 0-34 x 0-24, Gewaechshaus 40-50 x 2-12, Gruft 44-50 x 28-36; wx = x - 17, wy = 14 - y)
-    private static readonly Rect[] Indoor =
+    private static readonly WinterBox[] Indoor =
     {
-        Rect.MinMaxRect(-17.2f, -10.2f, 17.2f, 14.2f),
-        Rect.MinMaxRect(22.8f, 1.8f, 33.2f, 12.2f),
-        Rect.MinMaxRect(26.8f, -22.2f, 33.2f, -13.8f),
+        new(-17.2f, -10.2f, 17.2f, 14.2f),
+        new(22.8f, 1.8f, 33.2f, 12.2f),
+        new(26.8f, -22.2f, 33.2f, -13.8f),
     };
 
-    internal static bool IsIndoor(Vector2 p)
-    {
-        foreach (var r in Indoor) if (r.Contains(p)) return true;
-        return false;
-    }
+    internal static bool IsIndoor(Vector2 p) => WinterBox.Any(Indoor, p.x, p.y);
 
     private const int FlakeCount = 240;
     private Transform _root;
-    private readonly List<(Transform T, SpriteRenderer Sr, float Speed, float Drift, float Phase)> _flakes = new();
-    private readonly List<(Transform T, SpriteRenderer Sr, float Born, Vector3 Vel)> _puffs = new();
-    private readonly Dictionary<byte, float> _nextBreath = new();
+    private WinterFlakes _flakes;
+    private WinterBreath _breath;
     private SpriteRenderer _frost;
-    private float _frostAlpha;
+    private float _frostAlpha, _coldCheckAt;
+    private bool _cold, _hidden, _frostShown;
 
     private static Sprite _dot, _frostSprite;
 
@@ -54,12 +50,12 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
             {
                 float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
                 float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * a * a));
+                px[y * n + x] = Fast.C32(255, 255, 255, (byte)(255 * a * a));
             }
-        tex.SetPixels32(px);
+        Fast.Pixels(tex, px);
         tex.Apply(false, true);
         tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-        _dot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+        _dot = Sprite.Create(tex, new Rect(0, 0, n, n), Fast.V2(0.5f, 0.5f), 100f);
         _dot.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
         return _dot;
     }
@@ -79,12 +75,12 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
                 float edge = Mathf.Max(Mathf.Abs(u), Mathf.Abs(v));
                 float a = Mathf.Clamp01((edge - 0.62f) / 0.38f);
                 a = a * a * (0.75f + 0.25f * (float)rnd.NextDouble());
-                px[y * w + x] = new Color32(214, 232, 255, (byte)(235 * a));
+                px[y * w + x] = Fast.C32(214, 232, 255, (byte)(235 * a));
             }
-        tex.SetPixels32(px);
+        Fast.Pixels(tex, px);
         tex.Apply(false, true);
         tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
-        _frostSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        _frostSprite = Sprite.Create(tex, new Rect(0, 0, w, h), Fast.V2(0.5f, 0.5f), 100f);
         _frostSprite.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
         return _frostSprite;
     }
@@ -130,18 +126,10 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
         _root = go.transform;
         var cam = Camera.main;
         Vector3 c = cam != null ? cam.transform.position : Vector3.zero;
-        for (int i = 0; i < FlakeCount; i++)
-        {
-            var f = new GameObject("flake") { layer = 11 };
-            f.transform.SetParent(_root, false);
-            var sr = f.AddComponent<SpriteRenderer>();
-            sr.sprite = Dot();
-            float s = Random.Range(0.05f, 0.13f);
-            f.transform.localScale = new Vector3(s / 0.32f, s / 0.32f, 1f);
-            f.transform.position = new Vector3(c.x + Random.Range(-9f, 9f), c.y + Random.Range(-6f, 6f), -5f);
-            sr.color = new Color(1f, 1f, 1f, Random.Range(0.55f, 0.9f));
-            _flakes.Add((f.transform, sr, Random.Range(0.55f, 1.25f), Random.Range(-0.35f, 0.15f), Random.Range(0f, 6.28f)));
-        }
+        _flakes = new WinterFlakes(_root, Dot(), FlakeCount, Indoor, c, 0.13f, Fast.White, 0.55f, 0.9f, 0.55f, 1.25f, -0.35f, 0.15f);
+        _breath = new WinterBreath(_root, Dot(), Indoor);
+        _hidden = _cold = false;
+        _coldCheckAt = 0f;
         ColdCasePlugin.Logger.LogInfo($"[ColdCase/Manor] winter world built: {FlakeCount} snowflakes");
         try { WinterSummon.Build(worldRoot); } catch (System.Exception e) { ColdCasePlugin.Logger.LogWarning($"[ColdCase/Manor] summoning circle failed: {e}"); }
     }
@@ -150,99 +138,65 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
     {
         if (!_tasksTrimmed) { try { TrimTasks(); } catch { } }
         WinterSummon.Tick(dt);                                    // Beschwoerungskreis: laeuft auch im Meeting (Aufraeumen)
-        if (_root == null) return;
-        var cam = Camera.main;
-        if (cam == null) return;
+        if (!Fast.Alive(_root)) return;
+        var cam = ColdCaseFrame.Cam;
+        if (cam is null) return;
         Vector3 c = cam.transform.position;
         float halfH = cam.orthographicSize + 0.6f, halfW = halfH * cam.aspect + 0.6f;
-        bool cutscene = ExileController.Instance != null || MeetingHud.Instance != null;
-        if (_root.gameObject.activeSelf == cutscene) _root.gameObject.SetActive(!cutscene);
+        bool cutscene = ColdCaseFrame.Meeting;
+        if (_hidden != cutscene) { _hidden = cutscene; _root.gameObject.SetActive(!cutscene); }
         if (cutscene) return;
 
         // Schneefall
-        float t = Time.time;
-        for (int i = 0; i < _flakes.Count; i++)
+        float t = ColdCaseFrame.Now;
+        var fl = _flakes.All;
+        for (int i = 0; i < fl.Length; i++)
         {
-            var (tr, sr, speed, drift, phase) = _flakes[i];
-            if (tr == null) continue;
-            var p = tr.position;
-            p.y -= speed * dt;
-            p.x += (drift + Mathf.Sin(t * 0.9f + phase) * 0.25f) * dt;
-            if (p.y < c.y - halfH) { p.y = c.y + halfH; p.x = c.x + Random.Range(-halfW, halfW); }
-            if (p.x < c.x - halfW) p.x += 2 * halfW;
-            else if (p.x > c.x + halfW) p.x -= 2 * halfW;
-            if (p.y > c.y + halfH) p.y -= 2 * halfH;
-            tr.position = new Vector3(p.x, p.y, -5f);
-            bool show = !IsIndoor(new Vector2(p.x, p.y));
-            if (sr.enabled != show) sr.enabled = show;
+            ref var f = ref fl[i];
+            f.Y -= f.Fall * dt;
+            f.X += (f.Drift + Mathf.Sin(t * 0.9f + f.Phase) * 0.25f) * dt;
+            if (f.Y < c.y - halfH) { f.Y = c.y + halfH; f.X = c.x + Random.Range(-halfW, halfW); }
+            if (f.X < c.x - halfW) f.X += 2 * halfW;
+            else if (f.X > c.x + halfW) f.X -= 2 * halfW;
+            if (f.Y > c.y + halfH) f.Y -= 2 * halfH;
+            _flakes.Show(ref f);
         }
 
         // Atemwoelkchen
-        try
-        {
-            foreach (var pc in PlayerControl.AllPlayerControls)
-            {
-                if (pc == null || pc.Data == null || pc.Data.IsDead || pc.inVent) continue;
-                Vector2 pos = pc.GetTruePosition();
-                if (IsIndoor(pos)) continue;
-                if (!_nextBreath.TryGetValue(pc.PlayerId, out float due)) { _nextBreath[pc.PlayerId] = t + Random.Range(0.2f, 1.6f); continue; }
-                if (t < due) continue;
-                _nextBreath[pc.PlayerId] = t + Random.Range(1.4f, 1.9f);
-                bool left = pc.cosmetics != null && pc.cosmetics.FlipX;
-                var head = pc.transform.position + new Vector3(left ? -0.32f : 0.32f, 0.28f, 0f);
-                var go = new GameObject("breath") { layer = 11 };
-                go.transform.SetParent(_root, false);
-                go.transform.position = new Vector3(head.x, head.y, pc.transform.position.z - 0.02f);
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = Dot();
-                sr.color = new Color(0.92f, 0.95f, 1f, 0f);
-                go.transform.localScale = Vector3.one * 0.35f;
-                _puffs.Add((go.transform, sr, t, new Vector3(left ? -0.22f : 0.22f, 0.12f, 0f)));
-            }
-        }
-        catch { }
-        for (int i = _puffs.Count - 1; i >= 0; i--)
-        {
-            var (tr, sr, born, vel) = _puffs[i];
-            float age = t - born;
-            if (tr == null || age > 1.1f)
-            {
-                if (tr != null) Object.Destroy(tr.gameObject);
-                _puffs.RemoveAt(i);
-                continue;
-            }
-            tr.position += vel * dt;
-            float k = age / 1.1f;
-            tr.localScale = Vector3.one * (0.35f + 0.9f * k);
-            sr.color = new Color(0.92f, 0.95f, 1f, 0.55f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, k * 1.2f)));
-        }
+        _breath.Tick(t, dt, 0f);
 
-        // Kaelte-Sabotage: Frostrand
-        bool cold = false;
-        try
+        // Kaelte-Sabotage: Frostrand (zehnmal je Sekunde nachsehen, die Blende selbst laeuft jeden Frame)
+        if (t >= _coldCheckAt || t < _coldCheckAt - 1f)
         {
-            if (ShipStatus.Instance != null && ShipStatus.Instance.Systems.TryGetValue(SystemTypes.LifeSupp, out var sys))
+            _coldCheckAt = t + 0.1f;
+            _cold = false;
+            try
             {
-                var o2 = sys.TryCast<LifeSuppSystemType>();
-                cold = o2 != null && o2.IsActive;
+                var ship = ShipStatus.Instance;
+                if (Fast.Alive(ship) && ship.Systems.TryGetValue(SystemTypes.LifeSupp, out var sys))
+                {
+                    var o2 = sys.TryCast<LifeSuppSystemType>();
+                    _cold = o2 != null && o2.IsActive;
+                }
             }
+            catch { }
         }
-        catch { }
-        _frostAlpha = Mathf.MoveTowards(_frostAlpha, cold ? 0.85f + 0.1f * Mathf.Sin(t * 1.7f) : 0f, dt * 0.6f);
-        if (_frost == null && _frostAlpha > 0f)
+        _frostAlpha = Mathf.MoveTowards(_frostAlpha, _cold ? 0.85f + 0.1f * Mathf.Sin(t * 1.7f) : 0f, dt * 0.6f);
+        if (_frostAlpha > 0f && !Fast.Alive(_frost))
         {
             var go = new GameObject("ColdCase_Frost") { layer = 5 };
             go.transform.SetParent(cam.transform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, -29f);
+            go.transform.localPosition = Fast.V3(0f, 0f, -29f);
             _frost = go.AddComponent<SpriteRenderer>();
             _frost.sprite = FrostSprite();
         }
-        if (_frost != null)
+        if (Fast.Alive(_frost) && (_frostAlpha > 0f || _frostShown))
         {
+            _frostShown = _frostAlpha > 0f;                       // nach dem Ausblenden ein letztes Mal schreiben, dann Ruhe
             float sc = Mathf.Max(0.01f, _frost.transform.parent.lossyScale.y);
             float h = cam.orthographicSize * 2f / sc, w = h * cam.aspect;
-            _frost.transform.localScale = new Vector3(w / 2.56f, h / 1.44f, 1f);
-            _frost.color = new Color(1f, 1f, 1f, _frostAlpha);
+            _frost.transform.localScale = Fast.V3(w / 2.56f, h / 1.44f, 1f);
+            _frost.color = Fast.Rgba(1f, 1f, 1f, _frostAlpha);
         }
     }
 
@@ -251,9 +205,8 @@ internal sealed class WinterManorWorld : IAtlasMapWorld
     public void OnDestroy()
     {
         try { WinterSummon.Destroy(); } catch { }
-        foreach (var p in _puffs) if (p.T != null) Object.Destroy(p.T.gameObject);
-        _puffs.Clear();
-        _flakes.Clear();
+        _flakes = null;                                           // Flocken und Atem haengen unter _root
+        _breath = null;
         if (_root != null) Object.Destroy(_root.gameObject);
         if (_frost != null) Object.Destroy(_frost.gameObject);
         _root = null;

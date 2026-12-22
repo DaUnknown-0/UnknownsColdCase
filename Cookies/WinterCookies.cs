@@ -371,7 +371,7 @@ namespace UnknownsColdCase {
                     }
                 });
                 // the receivers get the positions rounded to 1/100; the host uses the same
-                foreach (var c in list) c.Pos = new Vector2(Mathf.Round(c.Pos.x * 100f) / 100f, Mathf.Round(c.Pos.y * 100f) / 100f);
+                foreach (var c in list) c.Pos = Fast.V2(Mathf.Round(c.Pos.x * 100f) / 100f, Mathf.Round(c.Pos.y * 100f) / 100f);
                 ApplySpawn(seed, kinds, effects, ph, list);
             } catch (Exception e) {
                 ColdCasePlugin.Logger?.LogError($"{LogPrefix} spawn failed: {e}");
@@ -505,7 +505,7 @@ namespace UnknownsColdCase {
                     foreach (var v in vents) {
                         if (spots.Count >= n) break;
                         var c = (Vector2)v.transform.position;
-                        foreach (var off in new[] { new Vector2(0.7f, 0f), new Vector2(-0.7f, 0f), new Vector2(0f, -0.6f), new Vector2(0f, 0.6f) })
+                        foreach (var off in new[] { Fast.V2(0.7f, 0f), Fast.V2(-0.7f, 0f), Fast.V2(0f, -0.6f), Fast.V2(0f, 0.6f) })
                             if (!Blocked(c + off, 0.42f, mask) && Clear(c, c + off, mask) && Spread(c + off)) { spots.Add(c + off); break; }
                     }
                 } catch { }
@@ -516,13 +516,16 @@ namespace UnknownsColdCase {
         // ================================================================ eating
         internal static Cookie NearestCookie(PlayerControl lp, out float dist) {
             dist = float.MaxValue;
+            return lp == null ? null : NearestCookie(lp.GetTruePosition(), out dist);
+        }
+
+        internal static Cookie NearestCookie(Vector2 me, out float dist) {
+            dist = float.MaxValue;
             Cookie best = null;
-            if (lp == null) return null;
-            var me = lp.GetTruePosition();
             foreach (var c in cookies) {
-                if (c.Eaten || c.Pending || c.Cab != CookieCabinets.None) continue;     // cabinet cookies come out by searching
-                float d = Vector2.Distance(me, c.Pos);
-                if (d < dist) { dist = d; best = c; }
+                if (c.Eaten || c.Cab != CookieCabinets.None) continue;     // cabinet cookies come out by searching
+                float d = Fast.Dist(me, c.Pos);
+                if (d < dist && !c.Pending) { dist = d; best = c; }
             }
             return best;
         }
@@ -982,8 +985,12 @@ namespace UnknownsColdCase {
             return a;
         }
 
-        internal static bool Has(byte pid, CookieEffect fx) => active.TryGetValue(pid, out var l) && l.Any(a => a.Fx == fx && !a.Used);
-        internal static ActiveCookie Get(byte pid, CookieEffect fx) => active.TryGetValue(pid, out var l) ? l.FirstOrDefault(a => a.Fx == fx && !a.Used) : null;
+        internal static bool Has(byte pid, CookieEffect fx) => Get(pid, fx) != null;
+        internal static ActiveCookie Get(byte pid, CookieEffect fx) {
+            if (active.Count == 0 || !active.TryGetValue(pid, out var l)) return null;
+            foreach (var a in l) if (a.Fx == fx && !a.Used) return a;
+            return null;
+        }
 
         // ---- one-shot helpers (eater's own client) ----
         private static string CompleteRandomTask() {
@@ -1120,7 +1127,7 @@ namespace UnknownsColdCase {
         }
 
         private static void ApplyShieldUsed(byte target, CookieEffect fx, bool fromHere) {
-            var a = active.TryGetValue(target, out var l) ? l.FirstOrDefault(x => x.Fx == fx) : null;
+            var a = active.TryGetValue(target, out var l) ? CookieFx.FirstFx(l, fx) : null;
             if (a == null) return;
             a.Used = true;
             if (fx == CookieEffect.IronTaffy) End(a, "shield used");          // Hard Cookie keeps its speed malus for the round
@@ -1151,14 +1158,14 @@ namespace UnknownsColdCase {
             try {
                 CookieSettings.Tick();
                 CookieMenu.Tick();
-                if (Time.frameCount % 300 == 0) WinterDeathCause.Ensure();
+                if (ColdCaseFrame.Stamp % 300 == 0) WinterDeathCause.Ensure();
                 WinterCookiesDiag.Tick();
-                if (!InRound()) {
+                if (!ColdCaseFrame.InRound) {
                     if (cookies.Count > 0 || active.Count > 0 || CookieCabinets.Any || CookiePlus.Any) FullReset();
                     return;
                 }
                 if (!Running()) { if (cookies.Count > 0 || active.Count > 0 || CookieCabinets.Any || CookiePlus.Any) FullReset(); return; }
-                if (InMeeting()) {
+                if (ColdCaseFrame.Meeting) {
                     wasMeeting = true;
                     CookieFx.Tick(true);
                     CookiePlus.Tick(true);
@@ -1172,19 +1179,23 @@ namespace UnknownsColdCase {
                     CookiePlus.OnMeetingEnd();
                     if (AmHost()) HostSpawn();
                 }
-                float dt = Time.deltaTime;
-                foreach (var kv in active.ToList()) {
-                    var p = Helpers.playerById(kv.Key);
-                    if (!IsAlive(p)) { if (kv.Value.Count > 0) EndAll(kv.Key, "eater died"); continue; }
-                    foreach (var a in kv.Value.ToList()) {
+                float dt = ColdCaseFrame.Dt;
+                bool died = false, over = false;
+                foreach (var kv in active) {
+                    if (kv.Value.Count == 0) continue;
+                    if (!ColdCaseFrame.Find(kv.Key).Alive) { died = true; continue; }
+                    foreach (var a in kv.Value) {
                         if (a.Round) continue;
                         a.Left -= dt;
-                        if (a.Left <= 0f) End(a, "time up");
+                        if (a.Left <= 0f) over = true;
                     }
                 }
+                // ending an effect changes the lists: only then walk over copies
+                if (died) foreach (var kv in active.ToList()) if (kv.Value.Count > 0 && !ColdCaseFrame.Find(kv.Key).Alive) EndAll(kv.Key, "eater died");
+                if (over) foreach (var kv in active.ToList()) foreach (var a in kv.Value.ToList()) if (!a.Round && a.Left <= 0f) End(a, "time up");
                 if (pendingKillDelta != 0f) {
                     var lp = PlayerControl.LocalPlayer;
-                    if (lp != null && lp.killTimer > 0.05f) { ApplyKillDelta(pendingKillDelta); pendingKillDelta = 0f; }
+                    if (Live(lp) && lp.killTimer > 0.05f) { ApplyKillDelta(pendingKillDelta); pendingKillDelta = 0f; }
                 }
                 RecompleteTick();
                 CookieFx.Tick(false);
@@ -1231,6 +1242,11 @@ namespace UnknownsColdCase {
             CookieUse.Release();
         }
 
+        private static void Scale(Rigidbody2D body, float m) {
+            var v = body.velocity;
+            body.velocity = Fast.V2(v.x * m, v.y * m);
+        }
+
         // ================================================================ patches
         [HarmonyPatch(typeof(RPCProcedure), nameof(RPCProcedure.resetVariables))]
         static class ResetPatch {
@@ -1265,15 +1281,18 @@ namespace UnknownsColdCase {
         static class SpeedOwnerPatch {
             public static void Postfix(PlayerPhysics __instance) {
                 try {
-                    if (!__instance.AmOwner || __instance.myPlayer == null || __instance.myPlayer.Data == null) return;
+                    if (active.Count == 0 && !CookiePlus.AnyStuck && !CookieWinter.AnySlow && !WinterCookiesDiag.On) return;
+                    if (!__instance.AmOwner) return;
+                    var me = __instance.myPlayer;
+                    if (!Live(me)) return;
+                    var data = me.Data;
+                    if (!Live(data)) return;
                     WinterCookiesDiag.DriveWalk(__instance);
-                    if (active.Count == 0 && !CookiePlus.AnyStuck && !CookieWinter.AnySlow) return;
-                    if (__instance.myPlayer.Data.IsDead || !__instance.myPlayer.CanMove) return;
-                    byte pid = __instance.myPlayer.PlayerId;
-                    if (Has(pid, CookieEffect.ReverseGummy)) __instance.body.velocity = -__instance.body.velocity;   // the owner's input only
+                    byte pid = me.PlayerId;
                     float m = SpeedMult(pid);
-                    if (Mathf.Abs(m - 1f) < 0.0001f) return;
-                    __instance.body.velocity *= m;
+                    if (Has(pid, CookieEffect.ReverseGummy)) m = -m;            // the owner's input only
+                    if (Mathf.Abs(m - 1f) < 0.0001f || data.IsDead || !me.CanMove) return;
+                    Scale(__instance.body, m);
                 } catch { }
             }
         }
@@ -1282,10 +1301,14 @@ namespace UnknownsColdCase {
         static class SpeedRemotePatch {
             public static void Postfix(CustomNetworkTransform __instance) {
                 try {
-                    if ((active.Count == 0 && !CookiePlus.AnyStuck && !CookieWinter.AnySlow) || __instance.AmOwner || __instance.myPlayer == null || __instance.myPlayer.Data == null) return;
-                    float m = SpeedMult(__instance.myPlayer.PlayerId);
-                    if (Mathf.Abs(m - 1f) < 0.0001f || __instance.myPlayer.Data.IsDead) return;
-                    __instance.body.velocity *= m;
+                    if (active.Count == 0 && !CookiePlus.AnyStuck && !CookieWinter.AnySlow) return;
+                    var p = __instance.myPlayer;
+                    if (!Live(p)) return;
+                    float m = SpeedMult(p.PlayerId);
+                    if (Mathf.Abs(m - 1f) < 0.0001f || __instance.AmOwner) return;
+                    var data = p.Data;
+                    if (!Live(data) || data.IsDead) return;
+                    Scale(__instance.body, m);
                 } catch { }
             }
         }
@@ -1310,13 +1333,13 @@ namespace UnknownsColdCase {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(PlayerControl __instance) {
                 try {
-                    if (active.Count == 0 || __instance == null) return;
+                    if (active.Count == 0 || !Live(__instance)) return;
                     float f = SizeFactor(__instance.PlayerId);
                     if (f == 1f) return;
                     if (Camouflager.camouflageTimer > 0f || Helpers.MushroomSabotageActive()) return;
                     if (Mini.mini != null && Mini.mini.PlayerId == __instance.PlayerId) return;
                     float scale = 0.7f * f;
-                    __instance.transform.localScale = new Vector3(scale, scale, 1f);
+                    __instance.transform.localScale = Fast.V3(scale, scale, 1f);
                     var col = __instance.Collider.CastFast<CircleCollider2D>();
                     if (col != null) col.radius = Mini.defaultColliderRadius * 0.7f / scale;   // the body keeps its vanilla footprint
                 } catch { }

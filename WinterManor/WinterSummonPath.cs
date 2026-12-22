@@ -36,10 +36,11 @@ internal static class WinterSummonPath
                 for (int i = 0; i < ring.Length; i++)
                 {
                     Vector2 a = ring[i], b = ring[(i + 1) % ring.Length];
-                    int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / (Cell * 0.3f)));
+                    int steps = Mathf.Max(1, Mathf.CeilToInt(Fast.Dist(a, b) / (Cell * 0.3f)));
                     for (int s = 0; s <= steps; s++)
                     {
-                        int c = CellOf(Vector2.Lerp(a, b, s / (float)steps));
+                        float k = s / (float)steps;
+                        int c = CellOf(Fast.V2(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k));
                         if (c >= 0) core[c] = true;
                     }
                 }
@@ -74,7 +75,7 @@ internal static class WinterSummonPath
         return y * _w + x;
     }
 
-    private static Vector2 CenterOf(int c) => new(_x0 + (c % _w + 0.5f) * Cell, _y0 + (c / _w + 0.5f) * Cell);
+    private static Vector2 CenterOf(int c) => Fast.V2(_x0 + (c % _w + 0.5f) * Cell, _y0 + (c / _w + 0.5f) * Cell);
 
     /// <summary>Naechste freie Zelle um c (Spirale bis 2 m), -1 ohne.</summary>
     private static int NearestFree(int c, bool needReach)
@@ -124,10 +125,11 @@ internal static class WinterSummonPath
 
     private static bool Clear(Vector2 a, Vector2 b)
     {
-        int steps = Mathf.CeilToInt(Vector2.Distance(a, b) / (Cell * 0.2f));
+        int steps = Mathf.CeilToInt(Fast.Dist(a, b) / (Cell * 0.2f));
         for (int s = 1; s <= steps; s++)
         {
-            int c = CellOf(Vector2.Lerp(a, b, s / (float)steps));
+            float k = s / (float)steps;
+            int c = CellOf(Fast.V2(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k));
             if (c < 0 || _block[c]) return false;
         }
         return true;
@@ -144,23 +146,23 @@ internal static class WinterSummonPath
         int c = CellOf(from), rc = CellOf(r);
         if (c < 0 || rc < 0 || _dist[c] < 0 || !_block[rc]) return r;
         int n = Lower(c);
-        return n >= 0 ? Vector2.MoveTowards(from, CenterOf(n), maxStep) : Vector2.MoveTowards(from, CenterOf(c), maxStep);
+        return n >= 0 ? WinterSummon.Toward(from, CenterOf(n), maxStep) : WinterSummon.Toward(from, CenterOf(c), maxStep);
     }
 
     private static Vector2 StepRaw(Vector2 from, Vector2 target, float maxStep)
     {
-        if (_block == null) return Vector2.MoveTowards(from, target, maxStep);
+        if (_block == null) return WinterSummon.Toward(from, target, maxStep);
         int t = NearestFree(CellOf(target), false);
-        if (t < 0) return Vector2.MoveTowards(from, target, maxStep);
+        if (t < 0) return WinterSummon.Toward(from, target, maxStep);
         Field(t);
         int c = CellOf(from);
-        if (c < 0) return Vector2.MoveTowards(from, target, maxStep);
+        if (c < 0) return WinterSummon.Toward(from, target, maxStep);
         if (_dist[c] < 0)
         {
             int n = NearestFree(c, true);
-            return Vector2.MoveTowards(from, n >= 0 ? CenterOf(n) : target, maxStep);
+            return WinterSummon.Toward(from, n >= 0 ? CenterOf(n) : target, maxStep);
         }
-        if (_dist[c] <= 1 || Clear(from, target)) return Vector2.MoveTowards(from, target, maxStep);
+        if (_dist[c] <= 1 || Clear(from, target)) return WinterSummon.Toward(from, target, maxStep);
         // bergab im Feld, so weit die gerade Linie frei bleibt
         int cur = c, aim = -1;
         for (int k = 0; k < 14; k++)
@@ -169,11 +171,11 @@ internal static class WinterSummonPath
             if (next < 0) break;
             cur = next;
             if (Clear(from, CenterOf(cur))) aim = cur;
-            else if (aim < 0) return Vector2.MoveTowards(from, CenterOf(c), maxStep);   // erst in die Zellmitte: sonst schneidet
+            else if (aim < 0) return WinterSummon.Toward(from, CenterOf(c), maxStep);   // erst in die Zellmitte: sonst schneidet
             else break;                                                                  // die Linie eine gesperrte Ecke (Pendeln)
             if (_dist[cur] == 0) break;
         }
-        return Vector2.MoveTowards(from, aim >= 0 ? CenterOf(aim) : target, maxStep);
+        return WinterSummon.Toward(from, aim >= 0 ? CenterOf(aim) : target, maxStep);
     }
 
     private static int Lower(int c)

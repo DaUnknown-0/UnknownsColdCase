@@ -102,7 +102,8 @@ namespace UnknownsColdCase {
         private static bool AmHost() { try { return WinterExtras.FreePlay() || (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost); } catch { return false; } }
         private static bool De() => WinterCookies.De();
         private static void Log(string s) => ColdCasePlugin.Logger?.LogInfo("[ColdCase/Extras] krampus: " + s);
-        private static void Notice(string s) { try { HudManager.Instance.Notifier.AddDisconnectMessage(s); } catch { } }
+        // from messages too: HudManager.Instance would build an empty phantom while no HUD exists
+        private static void Notice(string s) { try { if (HudManager.InstanceExists) HudManager.Instance.Notifier.AddDisconnectMessage(s); } catch { } }
 
         private static PlayerControl Player(byte id) {
             try { var info = GameData.Instance != null ? GameData.Instance.GetPlayerById(id) : null; return info != null ? info.Object : null; } catch { return null; }
@@ -110,19 +111,19 @@ namespace UnknownsColdCase {
 
         // ---------------------------------------------------------------- tick
         internal static void Tick(float dt) {
-            if (!WinterExtras.InRound()) {
+            if (!ColdCaseFrame.InRound) {
                 if (phase != Phase.None || armed || happened || round != 0 || sacked != 255 || frozen || inMeeting) ResetAll();
                 return;
             }
-            bool meetingHud = MeetingHud.Instance != null;
+            bool meetingHud = ColdCaseFrame.MeetingHudOpen;
             if (meetingHud && !inMeeting) { inMeeting = true; OnMeetingStart(); }
             else if (!meetingHud && inMeeting) {
                 inMeeting = false;
                 if (sackSeen) { sacked = 255; sackSeen = false; }
                 if (markGo != null) UnityEngine.Object.Destroy(markGo);
             }
-            bool meeting = meetingHud || ExileController.Instance != null;
-            if (AmHost()) HostTick(dt, meeting);
+            bool meeting = ColdCaseFrame.Meeting;
+            if (ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) HostTick(dt, meeting);
             View(dt, meeting);
         }
 
@@ -141,7 +142,7 @@ namespace UnknownsColdCase {
                 if (phase == Phase.Waiting || phase == Phase.Hunting) HostGone(1);
                 return;
             }
-            var lp = PlayerControl.LocalPlayer;
+            var lp = ColdCaseFrame.Me;
             if (!armed) {
                 // a round begins once the intro or the exile scene lets go of the player
                 if (!lp.CanMove) { canMoveSince = -1f; return; }
@@ -173,7 +174,7 @@ namespace UnknownsColdCase {
                 float speed = SpeedFactor * PlayerSpeed(lp);
                 pos = Vector2.MoveTowards(pos, to, speed * dt);
                 netPos = pos;
-                if (Vector2.Distance(pos, to) <= CatchRadius) { HostCatch(t); return; }
+                if (Fast.Dist(pos, to) <= CatchRadius) { HostCatch(t); return; }
             }
             if (Time.time >= nextSend) {
                 nextSend = Time.time + 0.2f;
@@ -200,11 +201,12 @@ namespace UnknownsColdCase {
             if (forced != 255) { var f = Player(forced); return Valid(f) ? f : null; }
             PlayerControl best = null, cur = null;
             float bestD = float.MaxValue, curD = float.MaxValue;
-            foreach (var p in PlayerControl.AllPlayerControls) {
-                if (!Valid(p)) continue;
-                float d = Vector2.Distance(p.GetTruePosition(), pos);
-                if (d < bestD) { bestD = d; best = p; }
-                if (p.PlayerId == targetId) { cur = p; curD = d; }
+            var all = ColdCaseFrame.Players;
+            for (int i = 0; i < ColdCaseFrame.PlayerCount; i++) {
+                if (!all[i].Alive || all[i].InVent || !Valid(all[i].Pc)) continue;
+                float d = Fast.Dist(all[i].Pos, pos);
+                if (d < bestD) { bestD = d; best = all[i].Pc; }
+                if (all[i].Id == targetId) { cur = all[i].Pc; curD = d; }
             }
             if (cur != null && curD <= bestD + 1.5f) return cur;
             targetId = best != null ? best.PlayerId : (byte)255;
@@ -293,7 +295,7 @@ namespace UnknownsColdCase {
             float x = r.ReadSingle(), y = r.ReadSingle();
             if (!UCRpc.RequireHost("krampus move") || !Finite(x, y)) return;
             if (phase != Phase.Waiting && phase != Phase.Hunting) return;
-            netPos = new Vector2(x, y);
+            netPos = Fast.V2(x, y);
             lastHeard = Time.time;
             phase = Phase.Hunting;
         }
@@ -324,13 +326,15 @@ namespace UnknownsColdCase {
             root = new GameObject("ColdCase_Krampus") { layer = 11 };
             var sh = new GameObject("shadow") { layer = 11 };
             sh.transform.SetParent(root.transform, false);
-            sh.transform.localPosition = new Vector3(0f, 0.02f, 0.0002f);
+            sh.transform.localPosition = Fast.V3(0f, 0.02f, 0.0002f);
             shadowSr = sh.AddComponent<SpriteRenderer>();
             shadowSr.sprite = Shadow();
             var body = new GameObject("body") { layer = 11 };
             body.transform.SetParent(root.transform, false);
             pic = body.AddComponent<SpriteRenderer>();
             pic.sprite = Idle();
+            // frames that were not on disk yet at his last visit: ask again
+            if (loadNext > walk.Length) for (int i = 0; i < walk.Length; i++) if (!Fast.Alive(walk[i])) { loadNext = 0; break; }
             Place();
             Notice(De() ? "Der Krampus geht um. Lauf!" : "The Krampus is on the prowl. Run!");
             nextBell = 0f;
@@ -372,7 +376,7 @@ namespace UnknownsColdCase {
             } catch { }
             try {
                 lp.moveable = false;
-                lp.MyPhysics.body.velocity = Vector2.zero;
+                lp.MyPhysics.body.velocity = Fast.Zero2;
                 frozen = true;
             } catch (Exception e) { WinterExtras.LogOnce("krampus freeze", e); }
         }
@@ -410,30 +414,30 @@ namespace UnknownsColdCase {
         }
 
         private static void Place() {
-            if (root == null) return;
-            root.transform.position = new Vector3(pos.x, pos.y, (pos.y + 0.3f) / 1000f);
-            if (pic != null) { pic.flipX = faceLeft; pic.color = new Color(1f, 1f, 1f, alpha); }
-            if (shadowSr != null) shadowSr.color = new Color(0f, 0f, 0f, 0.32f * alpha);
+            if (!Fast.Alive(root)) return;
+            root.transform.position = Fast.V3(pos.x, pos.y, (pos.y + 0.3f) / 1000f);
+            if (Fast.Alive(pic)) { pic.flipX = faceLeft; pic.color = Fast.Rgba(1f, 1f, 1f, alpha); }
+            if (Fast.Alive(shadowSr)) shadowSr.color = Fast.Rgba(0f, 0f, 0f, 0.32f * alpha);
         }
 
         private static void View(float dt, bool meeting) {
             if (phase == Phase.None) return;
-            if (root == null || pic == null) { RemoveView(); Unfreeze(); return; }
+            if (!Fast.Alive(root) || !Fast.Alive(pic)) { RemoveView(); Unfreeze(); return; }
             if (loadNext <= walk.Length) LoadOne();
-            var lp = PlayerControl.LocalPlayer;
+            var lp = ColdCaseFrame.Me;
             bool moving = false;
             switch (phase) {
                 case Phase.Waiting:
                 case Phase.Hunting: {
-                    if (!AmHost()) {
+                    if (!(ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay)) {
                         if (Time.time - lastHeard > 4f) { Gone(1); break; }               // the host fell silent
                         Vector2 before = pos;
-                        float gap = Vector2.Distance(pos, netPos);
+                        float gap = Fast.Dist(pos, netPos);
                         pos = Vector2.MoveTowards(pos, netPos, Mathf.Max(SpeedFactor * PlayerSpeed(lp) * 1.4f, gap * 4f) * dt);
-                        moving = (pos - before).sqrMagnitude > 1e-7f;
+                        moving = Fast.Sq(pos, before) > 1e-7f;
                         if (Mathf.Abs(pos.x - before.x) > 0.0005f) faceLeft = pos.x < before.x;
                     } else {
-                        moving = phase == Phase.Hunting && (pos - lastShown).sqrMagnitude > 1e-7f;
+                        moving = phase == Phase.Hunting && Fast.Sq(pos, lastShown) > 1e-7f;
                         if (Mathf.Abs(pos.x - lastShown.x) > 0.0005f) faceLeft = pos.x < lastShown.x;
                     }
                     lastShown = pos;
@@ -450,9 +454,9 @@ namespace UnknownsColdCase {
                         float k = Mathf.Clamp01(t / 0.28f);
                         float squash = 1f + 0.18f * Mathf.Sin(Mathf.Clamp01((t - 0.28f) / 0.3f) * Mathf.PI);
                         Vector2 feet = p.GetTruePosition();
-                        sackGo.transform.position = new Vector3(feet.x, feet.y - 0.08f + (1f - k) * 1.1f, p.transform.position.z - 0.0005f);
-                        sackGo.transform.localScale = new Vector3(squash, 2f - squash, 1f);
-                        sackSr.color = new Color(1f, 1f, 1f, k);
+                        sackGo.transform.position = Fast.V3(feet.x, feet.y - 0.08f + (1f - k) * 1.1f, p.transform.position.z - 0.0005f);
+                        sackGo.transform.localScale = Fast.V3(squash, 2f - squash, 1f);
+                        sackSr.color = Fast.Rgba(1f, 1f, 1f, k);
                     }
                     if (t >= SackTime || meeting) { phase = Phase.Leaving; phaseAt = Time.time; Unfreeze(); }
                     break;
@@ -460,14 +464,14 @@ namespace UnknownsColdCase {
                 case Phase.Leaving: {
                     float k = 1f - Mathf.Clamp01((Time.time - phaseAt) / FadeTime);
                     alpha = Mathf.Min(alpha, k);
-                    if (sackSr != null) sackSr.color = new Color(1f, 1f, 1f, k);
+                    if (sackSr != null) sackSr.color = Fast.Rgba(1f, 1f, 1f, k);
                     if (k <= 0f) { RemoveView(); Unfreeze(); return; }
                     break;
                 }
             }
             if (phase == Phase.None || pic == null) return;
-            var frame = moving ? walk[(int)(Time.time * 10f) % walk.Length] : null;
-            pic.sprite = frame != null ? frame : Idle();
+            var frame = moving ? walk[(int)(ColdCaseFrame.Now * 10f) % walk.Length] : null;
+            pic.sprite = Fast.Alive(frame) ? frame : Idle();
             Place();
         }
 
@@ -493,8 +497,8 @@ namespace UnknownsColdCase {
                         if (markGo == null) {
                             markGo = new GameObject("ColdCase_SackMark") { layer = pva.gameObject.layer };
                             markGo.transform.SetParent(pva.transform, false);
-                            Vector3 at = pva.PlayerIcon != null ? pva.PlayerIcon.transform.position : pva.transform.position + new Vector3(-0.9f, 0f, 0f);
-                            markGo.transform.position = new Vector3(at.x, at.y, pva.transform.position.z - 0.6f);
+                            Vector3 at = pva.PlayerIcon != null ? pva.PlayerIcon.transform.position : pva.transform.position + Fast.V3(-0.9f, 0f, 0f);
+                            markGo.transform.position = Fast.V3(at.x, at.y, pva.transform.position.z - 0.6f);
                             markGo.AddComponent<SpriteRenderer>().sprite = SackIcon();
                         }
                     }
@@ -555,7 +559,7 @@ namespace UnknownsColdCase {
                 byte[] data = ColdCaseAssets.Read("UnknownsColdCase.Resources.hats." + file);
                 if (data == null) return null;
                 var tex = new Texture2D(2, 2, TextureFormat.ARGB32, false);
-                if (!ImageConversion.LoadImage(tex, data, false)) return null;
+                if (!ImageConversion.LoadImage(tex, data, false)) { UnityEngine.Object.Destroy(tex); return null; }
                 try { tex.Compress(true); } catch { }
                 tex.Apply(false, true);
                 tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
@@ -565,19 +569,19 @@ namespace UnknownsColdCase {
             } catch (Exception e) { WinterExtras.LogOnce("krampus frame " + file, e); return null; }
         }
 
-        private static Sprite Idle() => idle != null ? idle : idle = LoadFrame("hw_krampus_1.png");
+        private static Sprite Idle() => Fast.Alive(idle) ? idle : idle = LoadFrame("hw_krampus_1.png");
 
         // one walk frame per tick while he stands and waits, so his arrival does not stall the game
         private static void LoadOne() {
             if (loadNext >= walk.Length) { loadNext = walk.Length + 1; return; }
-            walk[loadNext] = LoadFrame($"hw_krampus_walk_{loadNext + 1}.png");
+            if (!Fast.Alive(walk[loadNext])) walk[loadNext] = LoadFrame($"hw_krampus_walk_{loadNext + 1}.png");
             loadNext++;
         }
 
         private static Sprite Shadow() {
             if (shadowSprite != null) return shadowSprite;
             var c = new WinterCanvas(1.4f, 0.5f, 96f, 0.7f, 0.25f);
-            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, 0f, 0f, 0.5f, 0.13f), Color.white, 0.1f);
+            c.Fill((x, y) => WinterCanvas.Ellipse(x, y, 0f, 0f, 0.5f, 0.13f), Fast.White, 0.1f);
             return shadowSprite = c.ToSprite("cc_krampus_shadow");
         }
 
@@ -585,7 +589,7 @@ namespace UnknownsColdCase {
             if (cache != null) return cache;
             var tex = CookieFx.LoadCookieTexture(file);
             if (tex == null) return null;
-            cache = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, pivotY), tex.width / size);
+            cache = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Fast.V2(0.5f, pivotY), tex.width / size);
             cache.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;
             return cache;
         }
@@ -602,7 +606,7 @@ namespace UnknownsColdCase {
                 var lp = PlayerControl.LocalPlayer;
                 if (lp == null || clip == null) return;
                 Vector2 me = lp.GetTruePosition();
-                float near = Mathf.Clamp01(1f - Vector2.Distance(me, pos) / 11f);
+                float near = Mathf.Clamp01(1f - Fast.Dist(me, pos) / 11f);
                 float v = vol * near * near;
                 if (v < 0.02f) return;
                 CookieFx.Play(clip, v, Mathf.Clamp((pos.x - me.x) / 6f, -0.8f, 0.8f));

@@ -282,6 +282,7 @@ namespace UnknownsColdCase {
                 if (c.HidesBody) WinterBody.BodylessHats.Add(c.Name);
                 ByHatId[c.HatId] = c;
             }
+            hatKinds.Clear();
         }
 
         // ==================== online costumes (2026-10-30) ====================
@@ -311,6 +312,7 @@ namespace UnknownsColdCase {
                 KillerLayers = d.KillerLayers, Alt = AltScenes(d),
             };
             Costumes = Costumes.Append(c).ToArray();
+            RefreshStillWalk();
             lock (onlineWaiting) onlineWaiting.Add(c);
             ColdCaseAssets.WhenReady(d.Package, RegisterOnline);
         }
@@ -321,6 +323,7 @@ namespace UnknownsColdCase {
             c.HasLegs = d.HasLegs; c.HasAccent = d.HasAccent; c.NoLiveBob = d.NoLiveBob; c.StillWalk = d.StillWalk;
             c.WalkFps = d.WalkFps; c.IdleFps = d.IdleFps; c.WalkIntro = d.WalkIntro;
             SetKill(c, d);
+            RefreshStillWalk();
             if (d.Name != c.Name) ColdCasePlugin.Logger?.LogInfo($"[ColdCase] online costume '{c.Key}' renamed to '{d.Name}': takes effect after a restart.");
             if (d.Package == c.Package) return;
             string old = c.Package;
@@ -394,6 +397,8 @@ namespace UnknownsColdCase {
                 c.FramesTried = c.MoveFramesTried = false;
                 c.Idle = c.Walk = c.IdleAcc = c.WalkAcc = null;
             }
+            RefreshStillWalk();
+            hatKinds.Clear();
             if (tweaks.Count > 0 || tweakBase.Count > 0) ColdCasePlugin.Logger?.LogInfo($"[ColdCase] {tweaks.Count} costume tweak(s) applied.");
         }
 
@@ -524,7 +529,7 @@ namespace UnknownsColdCase {
                 byte[] data = ReadResource(logicalName);
                 if (data == null) return null;
                 var texture = new Texture2D(2, 2, TextureFormat.ARGB32, true);
-                if (!ImageConversion.LoadImage(texture, data, false)) return null;
+                if (!ImageConversion.LoadImage(texture, data, false)) { UnityEngine.Object.Destroy(texture); return null; }
                 try { texture.Compress(highQuality); } catch { }
                 texture.Apply(false, true);
                 float baseW = Mathf.Min(texture.width, texture.height * (450f / 562f));
@@ -653,16 +658,26 @@ namespace UnknownsColdCase {
         // therefore a second sprite per frame: a white mask whose alpha is the highlight strength.
         // It sits as a child renderer right in front of the hat's front layer, with the same
         // material, flip and mask settings, tinted in the body colour of whoever wears the hat.
-        private static readonly Dictionary<int, SpriteRenderer> accents = new();
+        private sealed class Accent {
+            public HatParent Hat;                    // keeps the wrapper, so the pointer used as key stays taken
+            public SpriteRenderer Sr;
+            public IntPtr Sprite, Material;          // last written state: only changes go to the renderer
+            public bool Flip, On;
+            public SpriteMaskInteraction Mask;
+            public int SortLayer, SortOrder, Layer;
+            public Color Tint;
+            public float FullAt;                     // next complete write (in case somebody else touched the renderer)
+        }
+        private static readonly Dictionary<IntPtr, Accent> accents = new();
 
         private const string AccentName = "ColdCaseAccent";
 
         private static void HideAccent(HatParent hat) {
-            if (accents.Count == 0 || hat == null) return;
-            if (accents.TryGetValue(hat.GetInstanceID(), out var sr) && sr != null) { if (sr.enabled) sr.enabled = false; return; }
+            if (accents.Count == 0 || !Fast.Alive(hat)) return;
+            if (accents.TryGetValue(hat.Pointer, out var a) && Fast.Alive(a.Sr)) { a.On = false; if (a.Sr.enabled) a.Sr.enabled = false; return; }
             // not (or no longer) in the map: an accent object left on the hat must not keep showing an old mask
             var front = hat.FrontLayer;
-            if (front == null || front.transform.childCount == 0) return;
+            if (!Fast.Alive(front) || front.transform.childCount == 0) return;
             var left = FindAccent(front);
             if (left != null && left.enabled) left.enabled = false;
         }
@@ -684,40 +699,52 @@ namespace UnknownsColdCase {
             return found;
         }
 
-        private static void ShowAccent(HatParent hat, SpriteRenderer front, Sprite sprite) {
-            int id = hat.GetInstanceID();
-            if (!accents.TryGetValue(id, out var sr) || sr == null) {
+        private static void ShowAccent(HatParent hat, SpriteRenderer front, Sprite sprite, float now) {
+            var id = hat.Pointer;
+            if (!accents.TryGetValue(id, out var a) || !Fast.Alive(a.Sr)) {
                 if (accents.Count > 256)
-                    foreach (var dead in accents.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList()) accents.Remove(dead);
-                sr = FindAccent(front);
+                    foreach (var dead in accents.Where(kv => !Fast.Alive(kv.Value.Sr)).Select(kv => kv.Key).ToList()) accents.Remove(dead);
+                var sr = FindAccent(front);
                 if (sr == null) {
                     var go = new GameObject(AccentName) { layer = front.gameObject.layer };
                     go.transform.SetParent(front.transform, false);
-                    go.transform.localPosition = new Vector3(0f, 0f, -0.0002f);
+                    go.transform.localPosition = Fast.V3(0f, 0f, -0.0002f);
                     sr = go.AddComponent<SpriteRenderer>();
                 }
-                accents[id] = sr;
+                accents[id] = a = new Accent { Hat = hat, Sr = sr };
             }
-            if (sr.sprite != sprite) sr.sprite = sprite;
-            if (sr.sharedMaterial != front.sharedMaterial) sr.sharedMaterial = front.sharedMaterial;
-            sr.flipX = front.flipX;
-            sr.maskInteraction = front.maskInteraction;
-            sr.sortingLayerID = front.sortingLayerID;
-            sr.sortingOrder = front.sortingOrder;
-            if (sr.gameObject.layer != front.gameObject.layer) sr.gameObject.layer = front.gameObject.layer;
-            Color body = Color.white;
+            var r = a.Sr;
+            bool full = now >= a.FullAt;
+            var pic = Fast.Alive(sprite) ? sprite.Pointer : IntPtr.Zero;
+            if (full || pic != a.Sprite) { a.Sprite = pic; r.sprite = sprite; }
+            bool flip = front.flipX;
+            if (full || flip != a.Flip) { a.Flip = flip; r.flipX = flip; }
+            var fm = front.sharedMaterial;
+            var mat = Fast.Alive(fm) ? fm.Pointer : IntPtr.Zero;
+            if (full || mat != a.Material) { a.Material = mat; r.sharedMaterial = fm; }
+            var mask = front.maskInteraction;
+            if (full || mask != a.Mask) { a.Mask = mask; r.maskInteraction = mask; }
+            int sortLayer = front.sortingLayerID, sortOrder = front.sortingOrder;
+            if (full || sortLayer != a.SortLayer) { a.SortLayer = sortLayer; r.sortingLayerID = sortLayer; }
+            if (full || sortOrder != a.SortOrder) { a.SortOrder = sortOrder; r.sortingOrder = sortOrder; }
+            int layer = front.gameObject.layer;
+            if (full || layer != a.Layer) { a.Layer = layer; r.gameObject.layer = layer; }
+            Color body = Fast.White;
             try {
                 int colorId = hat.matProperties.ColorId;
                 var bodies = Palette.PlayerColors;
                 if (bodies != null && colorId >= 0 && colorId < bodies.Length) body = bodies[colorId];
             } catch { }
             // The game drives the front layer's alpha for ghosts and invisibility - follow it.
-            sr.color = new Color(body.r, body.g, body.b, front.color.a);
-            if (!sr.enabled) sr.enabled = true;
+            body.a = front.color.a;
+            if (full || body.r != a.Tint.r || body.g != a.Tint.g || body.b != a.Tint.b || body.a != a.Tint.a) { a.Tint = body; r.color = body; }
+            if (full || !a.On) { a.On = true; r.enabled = true; }
+            if (full) a.FullAt = now + 0.2f;
         }
 
         // HatParent -> wearing player. Shop previews and the lobby dummy have none (always idle).
-        private static readonly Dictionary<int, (PlayerControl pc, float recheck)> owners = new();
+        // Key: native pointer; the entry keeps the hat's wrapper, so the address stays taken.
+        private static readonly Dictionary<IntPtr, (HatParent hat, PlayerControl pc, float recheck)> owners = new();
 
         // ---- no walk bob for a living wearer (Angel Ghost) ----
         // The bob is SpriteAnimNodeSync snapping the front layer to the head node of the run cycle. While the wearer
@@ -750,22 +777,24 @@ namespace UnknownsColdCase {
         }
 
         private static PlayerControl OwnerOf(HatParent hat) {
-            int id = hat.GetInstanceID();
-            if (owners.TryGetValue(id, out var e) && (e.pc != null || Time.time < e.recheck)) return e.pc;
+            var id = hat.Pointer;
+            if (owners.TryGetValue(id, out var e) && (Fast.Alive(e.pc) || Time.time < e.recheck)) return e.pc;
             PlayerControl pc = null;
             try { pc = hat.GetComponentInParent<PlayerControl>(); } catch { }
             if (owners.Count > 256) owners.Clear();
-            owners[id] = (pc, Time.time + 2f);
+            owners[id] = (hat, pc, Time.time + 2f);
             return pc;
         }
 
         // Runs after TOR's LateUpdatePrefix (which skips the original for cached custom hats), so
         // this is the last writer of the sprite in the frame - same slot UCHats uses for its hats.
         private static void HatLateUpdate(HatParent __instance) {
+            if (!Fast.Alive(__instance)) return;
             bool accentShown = false;
             try {
-                WinterBody.Handle(__instance);
-                accentShown = HatLateUpdateCore(__instance);
+                var kind = KindOf(__instance.Hat);
+                WinterBody.Handle(__instance, kind.Bodyless);
+                accentShown = HatLateUpdateCore(__instance, kind.C);
             } catch (Exception ex) {
                 if (!loggedAnimError) {
                     loggedAnimError = true;
@@ -778,12 +807,29 @@ namespace UnknownsColdCase {
             }
         }
 
+        // What a hat means to this file, asked once per hat: reading a name builds two strings per call, and this runs for
+        // every hat on screen in every frame. The entry keeps the HatData wrapper, so its address stays taken.
+        // Cleared whenever costumes are registered or tweaked.
+        private sealed class HatKind { public HatData Data; public Costume C; public bool Bodyless; }
+        private static readonly HatKind noHat = new();
+        private static readonly Dictionary<IntPtr, HatKind> hatKinds = new();
+
+        private static HatKind KindOf(HatData hat) {
+            if (!Fast.Alive(hat)) return noHat;
+            var key = hat.Pointer;
+            if (hatKinds.TryGetValue(key, out var k)) return k;
+            string name = hat.name;
+            k = new HatKind { Data = hat };
+            if (name != null) {
+                ByHatName.TryGetValue(name, out k.C);
+                k.Bodyless = WinterBody.BodylessHats.Contains(name);
+            }
+            return hatKinds[key] = k;
+        }
+
         // Returns whether the accent layer is showing for this hat in this frame.
-        private static bool HatLateUpdateCore(HatParent __instance) {
-            if (__instance == null) return false;
-            var hat = __instance.Hat;
-            Costume c = null;
-            bool ours = hat != null && ByHatName.TryGetValue(hat.name, out c);
+        private static bool HatLateUpdateCore(HatParent __instance, Costume c) {
+            bool ours = c != null;
             if (!ours || !c.NoLiveBob) ReleaseBob(__instance);      // hat changed: the next hat bobs normally again
             if (!ours) return false;
 
@@ -793,21 +839,25 @@ namespace UnknownsColdCase {
             var front = __instance.FrontLayer;
             var back = __instance.BackLayer;
             if (DiagOn && DiagTick(__instance, front, back)) return false;
-            if (front == null || !front.enabled || front.sprite == null) return false;
+            if (!Fast.Alive(front) || !front.enabled) return false;
+            var shown = front.sprite;
+            if (!Fast.Alive(shown)) return false;
             // Ladder / corpse pose: SetClimbAnim and SetFloorAnim switch the back layer off and put
             // their own image on the front layer. Never write over that.
-            if (back == null || !back.enabled) return false;
+            if (!Fast.Alive(back) || !back.enabled) return false;
 
             EnsureFrames(c);
             if (c.Idle == null) return false;
-            if (OwnerOf(__instance) != null) EnsureMoveFrames(c);
+            var owner = OwnerOf(__instance);
+            if (Fast.Alive(owner)) EnsureMoveFrames(c); else owner = null;
+            float now = Time.time;
 
             bool running = false;
             float cycle = -1f;
             int introFrame = -1;
             if (c.Walk != null && !c.NoLiveBob && c.StillWalk) {
                 // No run animation to read (StillWalkPatch keeps the idle pose): moving = real velocity.
-                var pc = OwnerOf(__instance);
+                var pc = owner;
                 if (pc != null && StillWalkMoving(pc)) {
                     running = true;
                     if (!walkStart.TryGetValue(pc.PlayerId, out float t0)) {
@@ -835,14 +885,15 @@ namespace UnknownsColdCase {
                     }
                 }
             } else if (c.Walk != null && !c.NoLiveBob) {
-                var pc = OwnerOf(__instance);
-                if (pc != null) {
+                if (owner != null) {
                     try {
-                        var anims = pc.MyPhysics != null ? pc.MyPhysics.Animations : null;
-                        if (anims != null && anims.IsPlayingRunAnimation()) {
+                        var phys = owner.MyPhysics;
+                        var anims = Fast.Alive(phys) ? phys.Animations : null;
+                        if (Fast.Alive(anims) && anims.IsPlayingRunAnimation()) {
                             running = true;
-                            var animator = anims.Animator != null ? anims.Animator.m_animator : null;
-                            if (animator != null) {
+                            var spriteAnim = anims.Animator;
+                            var animator = Fast.Alive(spriteAnim) ? spriteAnim.m_animator : null;
+                            if (Fast.Alive(animator)) {
                                 float t = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
                                 cycle = t - Mathf.Floor(t);
                             }
@@ -852,15 +903,17 @@ namespace UnknownsColdCase {
             }
 
             Sprite frame = null;
+            int at = 0;
             if (running) {
                 int n = c.Walk.Length;
-                int i = introFrame >= 0 ? introFrame : cycle >= 0f ? Mathf.FloorToInt(cycle * n) : Mathf.FloorToInt(Time.time * HatFps);
+                int i = introFrame >= 0 ? introFrame : cycle >= 0f ? Mathf.FloorToInt(cycle * n) : Mathf.FloorToInt(now * HatFps);
                 if (!c.StillWalk) i += WalkPhaseOffset;
-                frame = c.Walk[(i % n + n) % n];
-                if (frame == null) running = false;                      // walk frames still loading (HatFrameLoader): idle meanwhile
+                at = (i % n + n) % n;
+                frame = c.Walk[at];
+                if (!Fast.Alive(frame)) running = false;                      // walk frames still loading (HatFrameLoader): idle meanwhile
             }
-            if (!running) frame = c.Idle[Mathf.FloorToInt(Time.time * c.IdleFps) % c.Idle.Length];
-            if (frame != null && front.sprite != frame) front.sprite = frame;
+            if (!running) { at = Mathf.FloorToInt(now * c.IdleFps) % c.Idle.Length; frame = c.Idle[at]; }
+            if (Fast.Alive(frame) && shown.Pointer != frame.Pointer) front.sprite = frame;
 
             // The back layer holds the dark trouser openings of the standing pose. While the
             // painted legs walk, they would stay behind as fixed blobs on the floor.
@@ -868,18 +921,18 @@ namespace UnknownsColdCase {
             SetHidden(back, running && c.HasLegs);
 
             Sprite[] accStrip = running ? c.WalkAcc : c.IdleAcc;
-            if (accStrip == null || frame == null) return false;
-            ShowAccent(__instance, front, accStrip[Array.IndexOf(running ? c.Walk : c.Idle, frame)]);
+            if (accStrip == null || !Fast.Alive(frame)) return false;
+            ShowAccent(__instance, front, accStrip[at], now);
             return true;
         }
 
         // Hides a layer without touching `enabled` (the pose guards read that) or its colour (the
         // game drives alpha for ghosts and invisibility).
         private static void SetHidden(SpriteRenderer sr, bool hide) {
-            if (sr == null) return;
+            if (!Fast.Alive(sr)) return;
             var t = sr.transform;
             bool hidden = t.localScale.x == 0f;
-            if (hidden != hide) t.localScale = hide ? Vector3.zero : Vector3.one;
+            if (hidden != hide) t.localScale = hide ? Fast.Zero3 : Fast.One3;
         }
 
         // ---- still walk (spider): idle pose while moving, the costume's own walk loop ----
@@ -888,6 +941,10 @@ namespace UnknownsColdCase {
         private static readonly Dictionary<byte, float> walkStart = new();
         // When a flying costume (WalkIntro) stopped: the take-off frames run backwards from there (landing).
         private static readonly Dictionary<byte, float> landStart = new();
+
+        // no built-in costume walks still, only online ones may
+        private static bool anyStillWalk;
+        private static void RefreshStillWalk() => anyStillWalk = Costumes.Any(c => c.StillWalk);
 
         private static bool WearsStillWalk(PlayerControl pc) {
             var c = ShownCostume(pc);
@@ -937,12 +994,13 @@ namespace UnknownsColdCase {
         static class StillWalkPatch {
             static void Prefix(PlayerPhysics __instance, [HarmonyArgument(0)] bool amDead, out Vector2? __state) {
                 __state = null;
+                if (!anyStillWalk) return;
                 try {
                     if (amDead || __instance == null || __instance.body == null || ByHatId.Count == 0) return;
                     var pc = __instance.myPlayer;
                     if (pc == null || pc.onLadder || pc.inVent || pc.inMovingPlat || !WearsStillWalk(pc)) return;
                     __state = __instance.body.velocity;
-                    __instance.body.velocity = Vector2.zero;
+                    __instance.body.velocity = Fast.Zero2;
                 } catch { __state = null; }
             }
 
@@ -1065,7 +1123,7 @@ namespace UnknownsColdCase {
                 key = (key ?? string.Empty).Trim().ToLowerInvariant();
                 foreach (var s in Standalone) {
                     if (s.Key != key && !(key.Length >= 4 && s.Key.StartsWith(key))) continue;
-                    if (HudManager.Instance == null) return "Kein HUD - erst in eine Lobby oder Runde gehen.";
+                    if (!HudManager.InstanceExists) return "Kein HUD - erst in eine Lobby oder Runde gehen.";
                     int col = 0;
                     try { col = PlayerControl.LocalPlayer.Data.DefaultOutfit.ColorId; } catch { }
                     EndSequence();
@@ -1079,7 +1137,7 @@ namespace UnknownsColdCase {
                                                      || (x.Alt != null && x.Alt.Any(s => s.Key == key))
                                                      || (key.Length >= 3 && x.Key.StartsWith(key)));
                 if (c == null) return "Unbekannt. Moeglich: " + string.Join(", ", SceneList().Select(s => s.Split('|')[0]));
-                if (HudManager.Instance == null) return "Kein HUD - erst in eine Lobby oder Runde gehen.";
+                if (!HudManager.InstanceExists) return "Kein HUD - erst in eine Lobby oder Runde gehen.";
                 int color = 0;
                 try { color = PlayerControl.LocalPlayer.Data.DefaultOutfit.ColorId; } catch { }
                 EndSequence();
@@ -1123,6 +1181,7 @@ namespace UnknownsColdCase {
         private static readonly SpriteRenderer[] layerSr = new SpriteRenderer[Layers.Length];
 
         private static void Tick() {
+            if (queue.Count == 0 && root is null) return;
             try {
                 for (int i = queue.Count - 1; i >= 0; i--)
                     if (Time.time > queue[i].expires) queue.RemoveAt(i);
@@ -1147,8 +1206,8 @@ namespace UnknownsColdCase {
                     return;
                 }
                 if (queue.Count == 0 || uiBlocked) return;
+                if (!HudManager.InstanceExists) return;        // .Instance would build an empty phantom
                 var hud = HudManager.Instance;
-                if (hud == null) return;
                 var next = queue[0];
                 queue.RemoveAt(0);
                 Build(hud, next.c, next.scene, next.victimColor, next.killerColor);
@@ -1228,15 +1287,15 @@ namespace UnknownsColdCase {
         }
 
         private static void Tint(int bodyLayer, int shadeLayer, int colorId) {
-            Color body = Color.red, shade = new Color(0.5f, 0f, 0f, 1f);
+            Color body = Color.red, shade = Fast.Rgba(0.5f, 0f, 0f, 1f);
             try {
                 var bodies = Palette.PlayerColors;
                 var shades = Palette.ShadowColors;
                 if (bodies != null && colorId >= 0 && colorId < bodies.Length) body = bodies[colorId];
                 if (shades != null && colorId >= 0 && colorId < shades.Length) shade = shades[colorId];
             } catch { }
-            layerSr[bodyLayer].color = new Color(body.r, body.g, body.b, 1f);
-            layerSr[shadeLayer].color = new Color(shade.r, shade.g, shade.b, 1f);
+            layerSr[bodyLayer].color = Fast.Rgba(body.r, body.g, body.b, 1f);
+            layerSr[shadeLayer].color = Fast.Rgba(shade.r, shade.g, shade.b, 1f);
         }
 
         // The picture each layer currently shows, and one texture + sprite per decoded picture for the whole scene: a
@@ -1285,10 +1344,10 @@ namespace UnknownsColdCase {
                     // Cropped frames (made by a crop script) carry their place on the stage; the
                     // pivot puts the stage centre where the full frame's centre was, so nothing moves.
                     int stageW = tex.width;
-                    var pivot = new Vector2(0.5f, 0.5f);
+                    var pivot = Fast.V2(0.5f, 0.5f);
                     if (TryReadCrop(pic.Png, out int cw, out int ch, out int cx, out int cy)) {
                         stageW = cw;
-                        pivot = new Vector2((cw * 0.5f - cx) / Mathf.Max(1, tex.width),
+                        pivot = Fast.V2((cw * 0.5f - cx) / Mathf.Max(1, tex.width),
                                             (ch * 0.5f - (ch - cy - tex.height)) / Mathf.Max(1, tex.height));
                     }
                     var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot, 100f);
@@ -1301,7 +1360,7 @@ namespace UnknownsColdCase {
                     // a blink frame is a black stage: as big as the stage it stood as a black wall in the middle of the
                     // picture (User 2026-10-26: "2 Bilder/Trennwand"), so it covers the whole screen instead
                     float k = pic.Blackout ? 12f : 1f;
-                    layerSr[i].transform.localScale = new Vector3(entry.fit * k, entry.fit * k, 1f);
+                    layerSr[i].transform.localScale = Fast.V3(entry.fit * k, entry.fit * k, 1f);
                     layerSr[i].sprite = entry.sprite;
                 }
                 shownPic[i] = pic;
@@ -1446,7 +1505,7 @@ namespace UnknownsColdCase {
             static void Postfix(PlayerPhysics __instance) {
                 try {
                     if (!DiagOn || diagWalk == 0f || __instance == null || !__instance.AmOwner || __instance.body == null) return;
-                    __instance.body.velocity = new Vector2(diagWalk * 2.5f, 0f);
+                    __instance.body.velocity = Fast.V2(diagWalk * 2.5f, 0f);
                 } catch { }
             }
         }
