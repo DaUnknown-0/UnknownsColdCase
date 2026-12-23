@@ -20,7 +20,7 @@
 # KEEP unten muss zu den EmbeddedResource-Eintraegen der csproj passen (das Skript prueft es).
 #
 # Paketnamen beginnen mit dem Praefix, auf den der Code wartet (ColdCaseAssets.WhenReady): "hats_", "glacier_",
-# "krampusmarket_", "polarwinter_", "wmanor_", "pets_", "cookies_", "extras_". Karten sind in Kartenbild und Minispielbilder geteilt:
+# "krampusmarket_", "polarwinter_", "wmanor_", "pets_", "cookies_", "extras_". Vorspanne heissen "intro_<karte>", damit keine Karte auf ihren Film wartet. Karten sind in Kartenbild und Minispielbilder geteilt:
 # aendert sich nur ein Minispiel, laedt der Client nur dieses Paket neu.
 
 import fnmatch
@@ -49,6 +49,27 @@ FOLDERS = {
     "cookies": ("cookies.", ["cookie_menu_icon.png"]),
     "extras": ("extras.", []),
 }
+
+# Gerenderte Vorspanne (WinterMapIntro, WinterManorIntro), gebaut ausserhalb des Repos in Assets/Cinematics (Format HWP1).
+# Paket -> (Praefix der Eintraege, Datei); der Code liest sie ueber ColdCaseAssets.Read(ResRoot + Praefix + Name).
+CINE_PACKS = {
+    "intro_krampusmarket": ("intro.krampusmarket.", ROOT.parent / "Assets" / "Cinematics" / "krampusmarket" / "krampusmarket_intro.cine"),
+    "intro_wintermanor": ("intro.wintermanor.", ROOT.parent / "Assets" / "Cinematics" / "wintermanor" / "wintermanor_intro.cine"),
+}
+
+
+def read_pack(path):
+    """Eintraege eines HWP1-Pakets als (Name, Daten)."""
+    d = Path(path).read_bytes()
+    if d[:4] != b"HWP1": raise SystemExit(f"{path}: kein HWP1-Paket")
+    n, at, items = struct.unpack_from("<I", d, 4)[0], 8, []
+    for _ in range(n):
+        ln = struct.unpack_from("<H", d, at)[0]
+        name = d[at + 2:at + 2 + ln].decode("utf-8")
+        off, size = struct.unpack_from("<QI", d, at + 2 + ln)
+        at += 2 + ln + 12
+        items.append((name, d[off:off + size]))
+    return items
 
 
 def pack_of(folder, name):
@@ -164,6 +185,8 @@ def main():
         for w in wrong[:40]: print("  " + w)
         if len(wrong) > 40: print(f"  ... und {len(wrong) - 40} weitere")
         return 1
+    for pack, (prefix, path) in CINE_PACKS.items():
+        packs[pack] = [(prefix + n, d) for n, d in read_pack(path)]
     if only_check:
         return check(packs)
     out = REPO / "files"
