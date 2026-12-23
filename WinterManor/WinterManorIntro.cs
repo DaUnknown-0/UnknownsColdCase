@@ -9,7 +9,8 @@
 // jede Runde / aus), Ueberspringen durch den Host fuer alle und die Darstellung liegen dort. Cold Case meldet nur die Karte an
 // und liefert die Eintraege des Pakets (Format HWP1: meta.json, f0000.jpg ..., audio_de.pcm, audio_en.pcm).
 //
-// Das Paket ist zu gross fuer die DLL (~45 MB) und liegt als eigene Datei daneben: zuerst
+// Das Paket ist zu gross fuer die DLL (~34 MB). Seit 23.12.2026 kommt es aus dem Asset-Repo (intro_wintermanor.hwp,
+// WinterMapIntro.FromCatalog). Solange es noch laedt, gilt eine von Hand abgelegte Datei: zuerst
 // BepInEx/coldcase-assets/intro/wintermanor_intro.cine (Unterordner: ColdCaseAssets raeumt im Hauptordner alles weg, was nicht in
 // seinem Katalog steht), sonst UnknownsColdCase_intro.cine neben der DLL. Fehlt es beim Host, gibt es
 // keinen Vorspann; fehlt es bei einem Gast, sieht der fuer dieselbe Dauer eine schwarze Flaeche (Atlas).
@@ -40,7 +41,7 @@ internal static class WinterManorIntro
     {
         UnknownsAtlas.AtlasCinematic.RegisterIntro(WinterManor.Key, Read);
         string p = PackPath();
-        ColdCasePlugin.Logger.LogInfo($"{LogPrefix} intro registered for '{WinterManor.Key}', pack {(p != null ? Path.GetFileName(p) + $" ({new FileInfo(p).Length / 1048576.0:F1} MB)" : "missing")}");
+        ColdCasePlugin.Logger.LogInfo($"{LogPrefix} intro registered for '{WinterManor.Key}', pack {(ColdCaseAssets.PackageReady("intro_" + WinterManor.Key + ".hwp") ? "intro_" + WinterManor.Key + ".hwp" : p != null ? Path.GetFileName(p) : "not loaded yet")}");
     }
 
     private static string PackPath()
@@ -68,6 +69,8 @@ internal static class WinterManorIntro
     {
         try
         {
+            var packed = WinterMapIntro.FromCatalog(WinterManor.Key, name);
+            if (packed != null) return packed;
             string path = PackPath();
             if (path == null) return null;
             using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);

@@ -5,8 +5,9 @@
 // Kranfahrt ueber den Markt, Gluehweinstand, die Lichter erloeschen mit den Glockenschlaegen, Hoerner vor dem Mond, Titel).
 //
 // Wie WinterManorIntro: abgespielt wird von Unknown's Atlas (AtlasCinematic, Host-Option 1728), Cold Case meldet nur die Karte
-// an und liefert die Eintraege des Pakets (Format HWP1: meta.json, f0000.jpg ..., audio_de.pcm, audio_en.pcm). Das Paket liegt
-// als eigene Datei in BepInEx/coldcase-assets/intro/<key>_intro.cine (Unterordner, damit ColdCaseAssets es nicht wegraeumt).
+// an und liefert die Eintraege des Pakets (Format HWP1: meta.json, f0000.jpg ..., audio_de.pcm, audio_en.pcm). Seit 23.12.2026
+// kommt es wie Karten und Kostueme aus dem Asset-Repo (Paket intro_<key>.hwp, ColdCaseAssets). Solange es noch laedt, gilt eine
+// von Hand abgelegte Datei BepInEx/coldcase-assets/intro/<key>_intro.cine (Unterordner, den ColdCaseAssets nicht aufraeumt).
 // Fehlt es beim Host, gibt es keinen Vorspann; fehlt es bei einem Gast, sieht der fuer dieselbe Dauer eine schwarze Flaeche.
 
 using System;
@@ -26,7 +27,7 @@ internal static class WinterMapIntro
 
     private sealed class Pack
     {
-        public string File;
+        public string File, Key;
         public string IndexOf;
         public Dictionary<string, (long Off, int Len)> Index;
     }
@@ -42,11 +43,17 @@ internal static class WinterMapIntro
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RegisterWithAtlas(string mapKey)
     {
-        var pack = new Pack { File = mapKey + "_intro.cine" };
+        var pack = new Pack { File = mapKey + "_intro.cine", Key = mapKey };
         UnknownsAtlas.AtlasCinematic.RegisterIntro(mapKey, name => Read(pack, name));
         string p = PackPath(pack);
-        ColdCasePlugin.Logger.LogInfo($"{LogPrefix} intro registered for '{mapKey}', pack {(p != null ? Path.GetFileName(p) + $" ({new FileInfo(p).Length / 1048576.0:F1} MB)" : "missing")}");
+        ColdCasePlugin.Logger.LogInfo($"{LogPrefix} intro registered for '{mapKey}', pack {(ColdCaseAssets.PackageReady(PackageOf(mapKey)) ? PackageOf(mapKey) : p != null ? Path.GetFileName(p) : "not loaded yet")}");
     }
+
+    private static string PackageOf(string mapKey) => "intro_" + mapKey + ".hwp";
+
+    /// <summary>Ein Eintrag aus dem Paket des Asset-Repos (tools/build_assets_repo.py, CINE_PACKS) oder null.</summary>
+    internal static byte[] FromCatalog(string mapKey, string name) =>
+        ColdCaseAssets.PackageReady(PackageOf(mapKey)) ? ColdCaseAssets.Read(ColdCaseAssets.ResRoot + "intro." + mapKey + "." + name) : null;
 
     private static string PackPath(Pack pack)
     {
@@ -64,6 +71,8 @@ internal static class WinterMapIntro
     {
         try
         {
+            var packed = FromCatalog(pack.Key, name);
+            if (packed != null) return packed;
             string path = PackPath(pack);
             if (path == null) return null;
             using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
