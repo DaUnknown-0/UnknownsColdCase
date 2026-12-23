@@ -107,7 +107,7 @@ internal sealed class KrampusMarketWorld : IAtlasMapWorld
         ColdCasePlugin.Logger.LogInfo($"{LogPrefix} lights sabotage: {_count} stroke(s), one every {_gap:F2} s, own stroke {(_localSlot >= 0 ? (_localSlot + 1).ToString() : "none")}");
     }
 
-    // ------------------------------------------------------------------ Glocke (errechnet, keine Datei)
+    // ------------------------------------------------------------------ Glocke
 
     private const int Rate = 24000;
     private static AudioClip _bell;
@@ -116,7 +116,7 @@ internal sealed class KrampusMarketWorld : IAtlasMapWorld
     {
         try
         {
-            if (_bell == null) _bell = MakeBell();
+            if (_bell == null) _bell = CcSfx.Clip("krampus_bell") ?? MakeBell();   // Aufnahme, sonst errechnet
             SoundManager.Instance.PlaySound(_bell, false, volume);
         }
         catch { }
