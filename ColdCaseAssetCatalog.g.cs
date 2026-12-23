@@ -8,13 +8,13 @@ namespace UnknownsColdCase;
 
 internal static class ColdCaseAssetCatalog
 {
-    public const string Tag = "v9";
+    public const string Tag = "v10";
 
     public static readonly (string Name, long Size, string Sha256)[] Files =
     {
         ("cookies_art.hwp", 844033L, "2c3338f74026f12e7ef5153141c118877ca0340db0321ae0904cf5dfb6072afd"),
         ("extras_art.hwp", 856576L, "96d51c977a37648b2ad6549c39c5a77a58766b509cc3eb298890efbdb10a5a2f"),
-        ("glacier_map.hwp", 9158693L, "ea6cde4da4af2107919d0a331bf3e49365392ea29dbb5811bf396360cb45796c"),
+        ("glacier_map.hwp", 9490138L, "1b4d485761331da41364f92e7a862fad6568147a7bb1d81350ef043211f79687"),
         ("glacier_tasks.hwp", 11799098L, "ad5574824ed9a95cca767cf6bf6519021af94118e65a99ecf31d0b9265320460"),
         ("hats_hw_conductor.hwp", 701562L, "f28746ce50c06386080c703fd36792befe52cb4290a1a3024c3b31b48573a76e"),
         ("hats_hw_elf.hwp", 671910L, "7af6b879615a5fcdc7c5a978a56245050c42bfea53111b769c68835ac68ab483"),
@@ -41,7 +41,7 @@ internal static class ColdCaseAssetCatalog
         ("intro_wintermanor.hwp", 32369697L, "9184e0094dba93e8ad3e4955f00869c7e7e39f790da25b29e254998dc1b85a1e"),
         ("krampusmarket_map.hwp", 11775566L, "3d614b6e0ccd54c4e4b6fb96445ce5a2699c4a9d6b5623280a71eeb0205800cf"),
         ("pets_winter.hwp", 7455528L, "e4dde3ebe54179cb405504747b5baf653668b77fd214a30b63e341529c775a75"),
-        ("polarwinter_map.hwp", 12566385L, "d1bbdce5133f634b1fbe75086dc92a1e43f22d7394fe5412caa4b3f8be2674c5"),
+        ("polarwinter_map.hwp", 13834863L, "127838050125bdc44d39d61b6cc7bf3252c75f6245f16247c557c247e996deea"),
         ("sfx.hwp", 60257L, "155b0ac8e137540a58505690011236628290d4193f74afa43ca439b512c323a1"),
         ("wmanor_map.hwp", 34164932L, "da09f7864fa2c796c5956059ef46b66f2deb01c56150fc27d1b2bd906a31043d"),
         ("wmanor_summon.hwp", 3180213L, "790eefd39c4fe78d8fee53692366c32a60ab0320342b728179f96c215f074fe9"),
