@@ -47,6 +47,7 @@ internal static class ColdCaseAssets
     internal const string DefaultSourceBase = "https://raw.githubusercontent.com/DaUnknown-0/UnknownsColdCase-Assets/";
     private const string StampFile = "verified.txt";
     private const int Parallel = 4;
+    private const float StallSeconds = 45f;
     private const int MaxTries = 3;
     private static readonly float[] Backoff = { 0f, 15f, 60f };
 
@@ -470,13 +471,25 @@ internal static class ColdCaseAssets
         www.SetUrl(UrlOf(e));
         www.SetRequestHeader("User-Agent", $"UnknownsColdCase/{ColdCasePlugin.PluginVersion}");
         www.downloadHandler = new DownloadHandlerBuffer();
-        www.timeout = 120;
+        // No fixed deadline: a 60 MB film takes longer than a minute or two on a slow line. Only a standstill ends the request.
+        www.timeout = 3600;
         var op = www.SendWebRequest();
-        while (!op.isDone) yield return null;
+        float movedAt = Time.realtimeSinceStartup;
+        ulong got = 0;
+        bool stalled = false;
+        while (!op.isDone && !stalled)
+        {
+            float now = Time.realtimeSinceStartup;
+            ulong n = www.downloadedBytes;
+            if (n != got) { got = n; movedAt = now; }
+            else stalled = now - movedAt > StallSeconds;
+            yield return null;
+        }
         byte[] data = null;
-        string error = null;
+        string error = stalled ? $"no data for {StallSeconds:0} s after {got / 1024} KB" : null;
         long code = www.responseCode;
-        if (www.isNetworkError || www.isHttpError) error = code > 0 ? $"HTTP {code}" : www.error ?? "network error";
+        if (stalled) { }
+        else if (www.isNetworkError || www.isHttpError) error = code > 0 ? $"HTTP {code}" : www.error ?? "network error";
         else data = www.downloadHandler.data;
         www.downloadHandler.Dispose();
         www.Dispose();
