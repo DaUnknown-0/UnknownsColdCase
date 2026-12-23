@@ -1349,6 +1349,8 @@ namespace UnknownsColdCase {
 
         private static AudioClip Hic() {
             if (hicClip != null) return hicClip;
+            hicClip = CcSfx.Clip("hiccup");
+            if (hicClip != null) return hicClip;
             var noise = new System.Random(11);
             double ph = 0;
             hicClip = MakeClip("cookie_hic", 0.22f, (t, len) => {
@@ -1364,6 +1366,7 @@ namespace UnknownsColdCase {
         }
 
         internal static void Munch() {
+            if (munchClip == null) munchClip = CcSfx.Clip("munch_treat");
             if (munchClip == null) {
                 var noise = new System.Random(3);
                 float lp = 0f;
@@ -1378,7 +1381,12 @@ namespace UnknownsColdCase {
             Play(munchClip, 0.8f, 0f);
         }
 
+        // the game's own sabotage siren: loaded by the game, nothing of it ships with this mod
         private static AudioClip Alarm() {
+            try {
+                var ship = ShipStatus.Instance;
+                if (ship != null && ship.SabotageSound != null) return ship.SabotageSound;
+            } catch { }
             if (alarmClip != null) return alarmClip;
             double ph = 0;
             alarmClip = MakeClip("cookie_alarm", 0.5f, (t, len) => {

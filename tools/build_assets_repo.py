@@ -48,6 +48,7 @@ FOLDERS = {
     "pets": ("pets.", []),
     "cookies": ("cookies.", ["cookie_menu_icon.png"]),
     "extras": ("extras.", []),
+    "sfx": ("sfx.", []),                                        # Aufnahmen (CcSfx.cs), eigenes kleines Paket
 }
 
 # Gerenderte Vorspanne (WinterMapIntro, WinterManorIntro), gebaut ausserhalb des Repos in Assets/Cinematics (Format HWP1).
@@ -78,6 +79,8 @@ def pack_of(folder, name):
         return "hats_" + "_".join(stem.split("_")[:2])          # hats_hw_santa, hats_hw_krampus ...
     if folder == "pets":
         return "pets_winter"
+    if folder == "sfx":
+        return "sfx"
     if folder == "cookies":
         return "cookies_art"
     if folder == "extras":
