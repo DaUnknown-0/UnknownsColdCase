@@ -54,7 +54,7 @@ namespace UnknownsColdCase {
             public bool HasLegs;        // walk loop has painted legs -> hide the back layer while running
             public Sprite[] Idle, Walk;
             public bool HasAccent;      // highlight masks (hw_<Key>_acc_N) that are tinted in the wearer's colour
-            public Sprite[] IdleAcc, WalkAcc;
+            public Sprite[] IdleAcc, WalkAcc, ClimbAcc;
             public bool FramesTried, MoveFramesTried;
             public KillScene[] Alt;     // further cutscenes of this costume; one of all is picked at random
             public bool HidesBody;      // the image IS the figure: body, skin and visor cosmetic are hidden (WinterBody.BodylessHats)
@@ -353,7 +353,7 @@ namespace UnknownsColdCase {
         // the next kill reads them through ColdCaseAssets again.
         private static void ReloadCostume(Costume c) {
             c.FramesTried = c.MoveFramesTried = false;
-            c.Idle = c.Walk = c.IdleAcc = c.WalkAcc = null;
+            c.Idle = c.Walk = c.IdleAcc = c.WalkAcc = c.ClimbAcc = null;
             mainScene.Remove(c);
             try {
                 string dir = hatsDir?.Invoke(null, null) as string;
@@ -395,7 +395,7 @@ namespace UnknownsColdCase {
                 if (c.HidesBody) WinterBody.BodylessHats.Add(c.Name); else WinterBody.BodylessHats.Remove(c.Name);
                 // accent masks and walk frames depend on these flags: load them again
                 c.FramesTried = c.MoveFramesTried = false;
-                c.Idle = c.Walk = c.IdleAcc = c.WalkAcc = null;
+                c.Idle = c.Walk = c.IdleAcc = c.WalkAcc = c.ClimbAcc = null;
             }
             RefreshStillWalk();
             hatKinds.Clear();
@@ -596,6 +596,11 @@ namespace UnknownsColdCase {
         private static void EnsureMoveFrames(Costume c) {
             if (c.MoveFramesTried || c.Idle == null) return;
             c.MoveFramesTried = true;
+            // the wearer's colour on the ladder picture (2026-12-24: every costume was grey while climbing)
+            if (c.HasAccent && ColdCaseAssets.Exists(Res + $"hw_{c.Key}_climb_acc.png")) {
+                c.ClimbAcc = new Sprite[1];
+                HatFrameLoader.Want(c.ClimbAcc, 1, _ => Res + $"hw_{c.Key}_climb_acc.png", 3);
+            }
             int walkCount = WalkFrames;
             if (c.StillWalk) {
                 // own loop: as many frames as the resources hold (up to 96)
@@ -801,7 +806,7 @@ namespace UnknownsColdCase {
                     ColdCasePlugin.Logger?.LogError($"[ColdCase] hat animation failed (logged once): {ex}");
                 }
             }
-            // Any other hat, the ladder pose, a hidden front layer: no highlights.
+            // Any other hat, the corpse pose, a hidden front layer: no highlights.
             if (!accentShown) {
                 try { HideAccent(__instance); } catch { }
             }
@@ -844,7 +849,13 @@ namespace UnknownsColdCase {
             if (!Fast.Alive(shown)) return false;
             // Ladder / corpse pose: SetClimbAnim and SetFloorAnim switch the back layer off and put
             // their own image on the front layer. Never write over that.
-            if (!Fast.Alive(back) || !back.enabled) return false;
+            if (!Fast.Alive(back) || !back.enabled) {
+                if (c.ClimbAcc == null || !Fast.Alive(c.ClimbAcc[0])) return false;
+                var climber = OwnerOf(__instance);
+                if (!Fast.Alive(climber) || !climber.onLadder) return false;      // corpse pose: no ladder mask
+                ShowAccent(__instance, front, c.ClimbAcc[0], Time.time);
+                return true;
+            }
 
             EnsureFrames(c);
             if (c.Idle == null) return false;
