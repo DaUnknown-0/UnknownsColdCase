@@ -8,7 +8,7 @@ namespace UnknownsColdCase;
 
 internal static class ColdCaseAssetCatalog
 {
-    public const string Tag = "v12";
+    public const string Tag = "v13";
 
     public static readonly (string Name, long Size, string Sha256)[] Files =
     {
@@ -43,7 +43,7 @@ internal static class ColdCaseAssetCatalog
         ("pets_winter.hwp", 7455528L, "e4dde3ebe54179cb405504747b5baf653668b77fd214a30b63e341529c775a75"),
         ("polarwinter_map.hwp", 13834863L, "127838050125bdc44d39d61b6cc7bf3252c75f6245f16247c557c247e996deea"),
         ("sfx.hwp", 60257L, "155b0ac8e137540a58505690011236628290d4193f74afa43ca439b512c323a1"),
-        ("wmanor_map.hwp", 29150263L, "92c52cc4ff326f2a56e18f6e9b263d9b5ffd101d8c7486edc4cd722419afae29"),
+        ("wmanor_map.hwp", 29501581L, "2fc7b3ff9f1b23e7cffb190e9d598c178cd0a62d17748a41d7c936e0f1ced95e"),
         ("wmanor_summon.hwp", 3180213L, "790eefd39c4fe78d8fee53692366c32a60ab0320342b728179f96c215f074fe9"),
         ("wmanor_tasks.hwp", 11726682L, "395a123eae739e1b8dc366168809953af44afb5313add1a5f4c89efeec38c587"),
     };
