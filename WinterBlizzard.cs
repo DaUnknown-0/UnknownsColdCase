@@ -62,7 +62,7 @@ namespace UnknownsColdCase {
             VisionPct = CustomOption.Create(2252, g, "Vision In A Blizzard (Percent)", 40f, 20f, 80f, 10f, Storms);
             ColdCaseHandshake.Subs[SubStorm] = OnStorm;
             ColdCaseHandshake.Subs[SubCalm] = OnCalm;
-            ColdCaseHandshake.GameplayFeatures.Add(() => WinterExtras.On(Storms, false));
+            ColdCaseHandshake.AddFeature("Blizzards", () => Storms);
         }
 
         private static bool Wanted() => WinterExtras.On(Storms, false) && ColdCaseHandshake.HostHasColdCase();

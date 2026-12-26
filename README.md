@@ -59,7 +59,7 @@ TOR - Forgotten Fixes (Haustiere, Mod Manager).
 | `ColdCasePlugin.cs` | Einstieg, Mod-Manager-Eintrag, Versionszeile |
 | `ColdCaseAssets.cs`, `ColdCaseAssetCatalog.g.cs` | Paket-Store (Ordner `BepInEx/coldcase-assets`) und der erzeugte Katalog |
 | `ColdCaseHandshake.cs` | Versionsabgleich, UC-Modul-Byte 246 auf Kanal 230 |
-| `ColdCaseUpdater.cs` | Selbst-Updater (GitHub-Releases dieses Repos) |
+| `ColdCaseUpdater.cs` | Selbst-Updater (GitHub-Releases dieses Repos); die Arbeit machen `ModUpdater.cs`, `ReleaseFeed.cs`, `PluginDownload.cs` und `FileDownload.cs`, Kopien der gemeinsamen Dateien aller Mods |
 | `WinterMaps.cs`, `WinterManor/`, `Glacier*.cs`, `KrampusMarketWorld.cs`, `PolarWinterWorld.cs` | die vier Karten |
 | `Cookies/` | Christmas Cookies |
 | `WinterExtras.cs` und `Winter*.cs` | Winter-Extras, je Extra eine Datei |

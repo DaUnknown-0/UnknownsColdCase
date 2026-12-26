@@ -215,7 +215,7 @@ namespace UnknownsColdCase {
                 if (hit != null || k >= 1f) {
                     Vector2 at = hit != null ? (Vector2)hit.transform.position + Fast.V2(0f, 0.1f) : b.To + Fast.V2(0f, -0.25f);
                     Burst(at, hit != null);
-                    if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; Sfx.Ouch(at); if (roundNow) CookieWinter.OnBallHit(hit); }
+                    if (hit != null) { Stick(hit.PlayerId, WhiteTime, false); Hits++; Sfx.Ouch(at); if (roundNow) CookieWinter.OnBallHit(hit); WinterTitles.SnowballHit(b.Thrower, !roundNow); }
                     if (b.Root != null) UnityEngine.Object.Destroy(b.Root.gameObject);
                     balls.RemoveAt(i);
                     continue;

@@ -788,11 +788,17 @@ namespace UnknownsColdCase {
         private const float HintLife = 2.2f;
         internal static string HintShown => hintText != null && hintText.gameObject.activeSelf ? hintText.text : "";
 
-        internal static void ShowHint(string text) {
+        private static bool hintSecret;
+        /// <summary>secret: the line gives the player's role away. Unknown's Smokescreen shows "CookieHint" to the audience
+        /// as a line everybody can get, so a secret one is a text of its own that is kept out of the stream.</summary>
+        internal static void ShowHint(string text, bool secret = false) {
             try {
+                if (hintText != null && hintSecret != secret) { UnityEngine.Object.Destroy(hintText.gameObject); hintText = null; }
                 if (hintText == null) {
-                    hintText = NewText("CookieHint");
+                    hintText = NewText(secret ? "CookieHintOwn" : "CookieHint");
                     if (hintText == null) return;
+                    hintSecret = secret;
+                    if (secret) StreamPrivate.Hide(hintText.gameObject);
                     hintText.alignment = TextAlignmentOptions.Center;
                     hintText.rectTransform.pivot = Fast.V2(0.5f, 0.5f);
                     hintText.rectTransform.sizeDelta = Fast.V2(10f, 2f);
@@ -1039,6 +1045,7 @@ namespace UnknownsColdCase {
                         want.Add(p.PlayerId);
                         if (!echoes.TryGetValue(p.PlayerId, out var sr) || sr == null) {
                             sr = UiSr("echo" + p.PlayerId, body.sprite, 190);
+                            StreamPrivate.Hide(sr);                 // players seen through walls
                             if (silhouetteMat != null) sr.material = silhouetteMat;
                             echoes[p.PlayerId] = sr;
                         }
@@ -1223,7 +1230,7 @@ namespace UnknownsColdCase {
             float t = ColdCaseFrame.Now - flashAt;
             if (t > 0.9f) { FlashOff(); return; }
             flashOn = true;
-            if (flashSr == null) flashSr = UiSr("CookieFlash", Pixel(), 160);
+            if (flashSr == null) { flashSr = UiSr("CookieFlash", Pixel(), 160); StreamPrivate.Hide(flashSr); }   // only the saved player knows
             Cover(flashSr, -49f);
             flashSr.color = Fast.Rgba(flashColor.r, flashColor.g, flashColor.b, (ColdCasePlugin.Calm ? 0.12f : 0.45f) * (1f - t / 0.9f));
             flashSr.enabled = true;

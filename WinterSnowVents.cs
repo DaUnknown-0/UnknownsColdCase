@@ -61,7 +61,7 @@ namespace UnknownsColdCase {
             DigTime = CustomOption.Create(2244, g, "Seconds To Dig A Vent Free", 3f, 1f, 8f, 1f, SnowedVents);
             ColdCaseHandshake.Subs[SubSnow] = OnSnow;
             ColdCaseHandshake.Subs[SubDug] = OnDug;
-            ColdCaseHandshake.GameplayFeatures.Add(() => WinterExtras.On(SnowedVents, false));
+            ColdCaseHandshake.AddFeature("Snowed-In Vents", () => SnowedVents);
         }
 
         private static bool Wanted() => WinterExtras.On(SnowedVents, false) && ColdCaseHandshake.HostHasColdCase();

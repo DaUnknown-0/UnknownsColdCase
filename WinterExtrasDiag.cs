@@ -3,7 +3,8 @@
 
 /*
  * Self test of the winter extras: UC_COLDCASE_DIAG=extras:<key>,<key> (snowmen, snowballs, footprints, boots,
- * krampus, effects = the eight winter-only cookie effects). WinterCostumes' diag enters the
+ * krampus, effects = the eight winter-only cookie effects, newyear = the fireworks of WinterNewYear.cs, best with
+ * Diagnostics.ForceMap = glacier). WinterCostumes' diag enters the
  * freeplay (it knows the "extras" mode and then leaves the rest to this file); here the steps run, each with photos
  * into <game>\UCShots\coldcase\. Ends with "[ColdCase] diag: all done" and quits. Nothing runs without the variable.
  */
@@ -26,6 +27,7 @@ namespace UnknownsColdCase {
         private static Vector2 walk;                        // units per second the test moves the local player
         private static Func<bool> until;                    // wait until this holds (or untilEnd passes)
         private static float untilEnd;
+        private static float worst;                         // longest frame since a step set it to 0
 
         private static void Log(string s) => ColdCasePlugin.Logger?.LogInfo("[ColdCase/Extras] diag " + s);
 
@@ -40,6 +42,7 @@ namespace UnknownsColdCase {
             var lp = PlayerControl.LocalPlayer;
             if (ShipStatus.Instance == null || lp == null) { at = -1f; return; }
             float now = Time.realtimeSinceStartup;
+            worst = Mathf.Max(worst, Time.unscaledDeltaTime);
             if (at < 0f) { at = now + 8f; return; }
             if (walk != Vector2.zero) { try { lp.NetTransform.SnapTo((Vector2)lp.transform.position + walk * Time.deltaTime); } catch { } }
             if (now < at) return;
@@ -509,6 +512,65 @@ namespace UnknownsColdCase {
                 Add(1.8f, () => Shot("vents_4_share"));
             }
 
+            // the view test of Unknown's Atlas (Diagnostics.MapShot) leaves the cameras open: nobody could walk, and they cover the picture
+            Add(0.4f, () => { try { if (Minigame.Instance != null) { Minigame.Instance.ForceClose(); Log("closed an open minigame"); } } catch { } });
+
+            if (Keys.Contains("newyear")) {
+                Add(0.2f, () => {
+                    // the three titles of WinterTitles.cs, through the real hook (Forgotten Fixes itself drops counts in freeplay)
+                    int had = WinterTitles.Counted;
+                    WinterTitles.SnowballHit(lp.PlayerId, true); WinterTitles.SnowballHit(lp.PlayerId, true); WinterTitles.CookieEaten(lp.PlayerId); WinterTitles.Sacked(lp.PlayerId);
+                    Log($"titles: ready {WinterTitles.Ready}, counted {WinterTitles.Counted - had} at once (want 2, the two lobby hits follow)");
+                });
+                // the freeplay counts as a lobby first, then as a round on the map that stands (Glacier Lodge has open sky)
+                void Until(Func<bool> cond, float max) => Add(0f, () => { until = cond; untilEnd = Time.realtimeSinceStartup + max; });
+                int before = 0;
+                bool glacier = CookieCabinets.MapKey() == "glacier";
+                Add(0.5f, () => {
+                    lp.NetTransform.SnapTo(new Vector2(-0.8f, 1.4f));
+                    Log($"newyear: outside the two days: launched {WinterNewYear.Launched}, text '{WinterNewYear.Shown}' (want 0 and nothing unless it is New Year)");
+                    WinterNewYear.DiagAt = lp.transform.position;
+                    WinterNewYear.DiagLobby = true;
+                    WinterNewYear.DiagClock(590);
+                });
+                Until(() => WinterNewYear.Launched > 0, 25f);
+                Add(1.7f, () => Log(WinterNewYear.Launched > 0 ? "diag: OK newyear rocket now and then" : "diag: FAIL newyear rocket now and then"));
+                Add(0.5f, () => Shot("newyear_0_lobby"));
+                Add(0.2f, () => { before = WinterNewYear.Launched; WinterNewYear.DiagClock(9.4); });
+                Add(2.0f, () => Shot("newyear_1_countdown"));
+                Until(() => WinterNewYear.Seconds > -2.5 , 20f);
+                Add(0.3f, () => { Shot("newyear_2_countdown"); Log($"newyear: text '{WinterNewYear.Shown}'"); });
+                Until(() => WinterNewYear.Seconds > 0.3, 20f);
+                Add(3.0f, () => { Log($"newyear: text '{WinterNewYear.Shown}'"); Shot("newyear_3_midnight"); worst = 0f; });
+                Add(3.0f, () => Shot("newyear_4_midnight"));
+                Add(0.7f, () => Shot("newyear_4b_midnight"));
+                Add(0.2f, () => {
+                    int n = WinterNewYear.Launched - before;
+                    Log(FormattableString.Invariant($"newyear: {n} rockets since the countdown, refused {WinterNewYear.Refused}, longest frame {worst * 1000f:F0} ms"));
+                    Log(n >= 5 ? "diag: OK newyear midnight" : "diag: FAIL newyear midnight");
+                });
+                Add(8f, () => { });
+                Add(0.2f, () => Log(WinterNewYear.Shown == "" ? "diag: OK newyear greeting gone" : $"diag: FAIL newyear greeting gone ('{WinterNewYear.Shown}')"));
+                if (glacier) {
+                    Add(4f, () => { WinterNewYear.DiagLobby = false; lp.NetTransform.SnapTo(new Vector2(3.4f, -10.6f)); WinterNewYear.DiagClock(20); });
+                    Add(0.2f, () => { before = WinterNewYear.Launched; WinterNewYear.DiagClock(-1); });
+                    Add(5f, () => { });
+                    Add(1.1f, () => Shot("newyear_5_map"));
+                    Add(1.5f, () => { Shot("newyear_6_map"); int n = WinterNewYear.Launched - before; Log($"newyear: outside {n} rockets"); Log(n >= 3 ? "diag: OK newyear open sky" : "diag: FAIL newyear open sky"); });
+                    Add(1.5f, () => { lp.NetTransform.SnapTo(new Vector2(-0.8f, 1.4f)); });
+                    Add(0.1f, () => before = WinterNewYear.Launched);
+                    Add(5f, () => Shot("newyear_7_indoors"));
+                    Add(0.2f, () => Log(WinterNewYear.Launched == before ? "diag: OK newyear none under a roof" : $"diag: FAIL newyear none under a roof ({WinterNewYear.Launched - before})"));
+                }
+                Add(1f, () => { WinterNewYear.DiagLobby = true; WinterNewYear.DiagClock(5 * 86400); before = WinterNewYear.Launched; });
+                Add(6f, () => { });
+                Add(0.2f, () => {
+                    Log(WinterNewYear.Launched == before ? "diag: OK newyear quiet on other days" : "diag: FAIL newyear quiet on other days");
+                    WinterNewYear.DiagLobby = false;
+                    WinterNewYear.DiagClockOff();
+                });
+            }
+
             if (Keys.Contains("blackice")) {
                 // patches of black ice on any map (WinterBlackIce.cs)
                 void Until(Func<bool> cond, float max) => Add(0f, () => { until = cond; untilEnd = Time.realtimeSinceStartup + max; });
@@ -518,6 +580,7 @@ namespace UnknownsColdCase {
                     try { WinterExtras.KrampusEvent.updateSelection(0); } catch { }
                     try { WinterBlackIce.Patches.updateSelection(1); } catch (Exception e) { Log("black ice option: " + e.Message); }
                     WinterBlackIce.DiagNoHost = true;
+                    worst = 0f;
                     WinterBlackIce.HostPlace(new List<WinterBlackIce.Patch> { new WinterBlackIce.Patch { C = new Vector2(0.6f, -0.9f), Rx = 2.2f, Ry = 1.3f } });
                     lp.NetTransform.SnapTo(new Vector2(-4.2f, 1.6f));
                     Log($"blackice: placed {WinterBlackIce.Placed} (want 1), lies at z {(WinterBlackIce.All.Count > 0 ? WinterBlackIce.LieZ(WinterBlackIce.All[0]) : 0f):F4}");
@@ -550,6 +613,7 @@ namespace UnknownsColdCase {
                 // option on: the host spreads them over the map by itself
                 Add(0.3f, () => { try { WinterBlackIce.Patches.updateSelection(1); } catch { } });
                 Until(() => WinterBlackIce.Placed > 0, 20f);
+                Add(0.1f, () => worst = 0f);
                 Add(0.3f, () => {
                     var all = WinterBlackIce.All;
                     float min = 999f;
@@ -560,7 +624,7 @@ namespace UnknownsColdCase {
                     Log(all.Count == 4 && min >= 5f ? "diag: OK black ice spread" : "diag: FAIL black ice spread");
                     if (all.Count > 0) lp.NetTransform.SnapTo(all[0].C + new Vector2(-0.4f, 0.3f));
                 });
-                Add(1.2f, () => Shot("blackice_3_map_1"));
+                Add(1.2f, () => { Shot("blackice_3_map_1"); Log(FormattableString.Invariant($"blackice: longest frame while the pictures were drawn {worst * 1000f:F0} ms")); });
                 Add(0.3f, () => { var all = WinterBlackIce.All; if (all.Count > 1) lp.NetTransform.SnapTo(all[1].C + new Vector2(-0.4f, 0.3f)); });
                 Add(1.2f, () => Shot("blackice_4_map_2"));
                 Add(0.3f, () => { try { lp.CmdReportDeadBody(null); } catch (Exception e) { Log("blackice meeting: " + e.Message); } });

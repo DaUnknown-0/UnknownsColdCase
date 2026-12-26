@@ -37,16 +37,16 @@ public class ColdCasePlugin : BasePlugin
 {
     public const string PluginGuid = "com.daunknown.unknownscoldcase";
     public const string PluginName = "Unknown's Cold Case";
-    public const string PluginVersion = "1.0.1.10";
+    public const string PluginVersion = "1.1.0";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
     internal const string AtlasGuid = "com.daunknown0.atlas";
     internal static readonly Color Ice = new Color(0.55f, 0.85f, 1f);
 
     public static ManualLogSource Logger { get; private set; }
     public static ConfigEntry<bool> CfgEnabled;
-    // Damps the red band flash of the kill scenes. Local, no lobby effect.
+    // One switch for all mods (CalmEffects.cs), this is only where Cold Case remembers it. Local, no lobby effect.
     public static ConfigEntry<bool> ReduceFlashes;
-    internal static bool Calm => ReduceFlashes != null && ReduceFlashes.Value;
+    internal static bool Calm => CalmEffects.On;
 
     /// <summary>Unknown's Atlas is loaded (the maps need it).</summary>
     internal static bool HasAtlas { get; private set; }
@@ -56,7 +56,7 @@ public class ColdCasePlugin : BasePlugin
         Logger = Log;
         CfgEnabled = Config.Bind("General", "Enabled", true, "Master switch of Unknown's Cold Case.");
         ReduceFlashes = Config.Bind("Accessibility", "ReduceFlashes", false,
-            "Damp the screen flashes of Unknown's Cold Case (kill-scene band) on your screen. Only affects you.");
+            "Damp flashing, shaking and swaying pictures on your screen (one switch for all mods, also in the settings menu: \"Reduce Flashes and Shaking\"). Only affects you.");
 
         // Mod Manager (hosted by Forgotten Fixes / UsefulTORStuff): AppDomain registry, no compile-time
         // reference. Before the Enabled gate, so a disabled mod still shows up there. DeletePaths tells the
@@ -90,6 +90,8 @@ public class ColdCasePlugin : BasePlugin
             return;
         }
 
+        CalmEffects.Register(ReduceFlashes);
+
         // Artwork comes from the asset repository (ColdCaseAssets), not from the DLL. Before PatchAll: the costume
         // setup there asks whether the packages are ready.
         var source = Config.Bind("Assets", "DownloadSource", "",
@@ -116,6 +118,7 @@ public class ColdCasePlugin : BasePlugin
             catch (System.Exception ex) { Logger.LogError($"[ColdCase] winter map registration failed: {ex}"); }
         }
         HostOptionGate.AddNewSince(optionsBefore);
+        ColdCaseHandshake.RegisterPause(Config);
         Logger.LogInfo($"[ColdCase] {PluginName} {PluginVersion} loaded{(HasAtlas ? "" : " (Unknown's Atlas missing: no winter maps)")}.");
     }
 

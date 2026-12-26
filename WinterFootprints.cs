@@ -10,7 +10,7 @@
  *
  * Nothing goes over the network: every client knows where the others stand and draws the prints itself. The prints sit
  * on the players' layer (like TOR's Detective prints), so they only show where your own light reaches. The option
- * counts as a gameplay feature (ColdCaseHandshake.GameplayFeatures): the host cannot start while somebody lacks the
+ * counts as a gameplay feature (ColdCaseHandshake.AddFeature): the host cannot start while somebody lacks the
  * mod, otherwise some would read tracks the others cannot see.
  */
 
