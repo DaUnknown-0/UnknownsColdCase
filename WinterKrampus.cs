@@ -353,6 +353,7 @@ namespace UnknownsColdCase {
             var p = Player(id);
             string name = "?";
             try { if (p != null && p.Data != null) name = p.Data.PlayerName; } catch { }
+            WinterTitles.Sacked(id);
             Notice(De() ? $"Der Krampus hat {name} im Sack." : $"The Krampus sacked {name}.");
             Notice(De() ? "Nächstes Meeting: stumm, nicht wählbar." : "Next meeting: muted, not votable.");
             if (phase == Phase.Waiting || phase == Phase.Hunting) {

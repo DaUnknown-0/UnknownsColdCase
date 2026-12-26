@@ -226,7 +226,11 @@ namespace UnknownsColdCase {
                     byte sub = (byte)i;
                     ColdCaseHandshake.Subs[(byte)(SubBase + i)] = (r, _) => HandleModuleRpc(sub, r);
                 }
-                ColdCaseHandshake.GameplayFeatures.Add(() => CookieSettings.Current.Enabled);
+                ColdCaseHandshake.AddFeature("Christmas Cookies", "cookies", () => CookieSettings.Current.Enabled, on => {
+                    CookieSettings.Current.Enabled = on;
+                    CookieSettings.Changed();
+                    CookieMenu.RefreshIfOpen();
+                });
                 WinterDeathCause.Ensure();
                 UCFx.RegisterTick(Tick);
                 var h = new Harmony("daunknown.unknownscoldcase.cookies");
@@ -286,11 +290,13 @@ namespace UnknownsColdCase {
                     }
                     case SubShield: {
                         byte target = r.ReadByte(), fx = r.ReadByte();
-                        // only a living killer next to the target may say a shield took his kill (audit N-8)
+                        // only somebody who can kill may say a shield took his kill (audit N-8, D11). The host speaks for the
+                        // Witch's spells, a player for himself (TOR lets the victim of a bomb ask the kill check). No
+                        // distance: Warlock, Vampire and Ninja kill from afar, and a refused message leaves a shield behind
+                        // that is spent on the other screens.
                         var killer = UCRpc.Sender;
-                        var victim = Helpers.playerById(target);
-                        if (killer == null || victim == null || killer.PlayerId == target || !IsAlive(killer)
-                            || Vector2.Distance(killer.GetTruePosition(), victim.GetTruePosition()) > 4f) {
+                        if (killer == null || Helpers.playerById(target) == null
+                            || (killer.PlayerId != target && !UnknownsNet.SenderIsHost(killer) && !(IsAlive(killer) && KillGate.MayKill(killer)))) {
                             ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} shield message for {target} from {killer?.Data?.PlayerName ?? "?"} ignored.");
                             break;
                         }
@@ -789,6 +795,7 @@ namespace UnknownsColdCase {
             var p = Helpers.playerById(pid);
             if (p == null) return;
             bool local = PlayerControl.LocalPlayer != null && PlayerControl.LocalPlayer.PlayerId == pid;
+            if (idx != WinterBoots.Idx && idx != CookiePlus.IdxSugarShock) WinterTitles.CookieEaten(pid);
             if ((byte)fx == FxPoison) {
                 poisoned.Add(pid);
                 if (local) { CookieFx.Munch(); CookieFx.ShowPoisonCard(); }
@@ -1370,12 +1377,18 @@ namespace UnknownsColdCase {
             public static void Prefix(KillButton __instance) {
                 try {
                     if (active.Count == 0 || __instance == null) return;
+                    // a click TOR throws away anyway (handcuffs, cannot move) costs no shield (D03, 2026-12-26)
+                    if (!KillGate.ClickCounts(__instance)) return;
                     var lp = PlayerControl.LocalPlayer;
                     var target = __instance.currentTarget;
-                    if (lp == null || target == null || __instance.isCoolingDown) return;
                     if (KillBlocked(lp)) { __instance.currentTarget = null; return; }
                     var a = ShieldFor(lp, target);
                     if (a == null) return;
+                    // the postfix above comes after TOR's own answer: while it is alive this fallback has nothing to do
+                    TorKillCheckGuard.Ensure("the cookie shields (kill button)", false);
+                    if (TorKillCheckGuard.Alive() != false) return;
+                    // Medic, first kill shield, blank ...: TOR stops this kill itself and tells whom it has to
+                    if (KillGate.TorStopsKill(lp, target)) return;
                     UseShield(lp, target, a);
                     __instance.currentTarget = null;
                     lp.SetKillTimer(GameOptionsManager.Instance.currentNormalGameOptions.KillCooldown);

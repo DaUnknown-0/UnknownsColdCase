@@ -88,7 +88,7 @@ internal static partial class WinterSummon
     private static readonly Dictionary<byte, float> FrozenUntil = new();
     private static bool _localFrozen;
 
-    /// <summary>Frau Perchtas schoenes Gesicht: der naechste Mordversuch auf einen Nicht-Impostor scheitert (bis zum Meeting).</summary>
+    /// <summary>Frau Perchtas schoenes Gesicht: der naechste Mordversuch auf jemanden aus der Crew scheitert (bis zum Meeting).</summary>
     internal static bool GroupShield;
     /// <summary>Opfer der Wesen in dieser Partie (Rollenzeile, keine Mord-Szene; WinterSummonSetup).</summary>
     internal static readonly Dictionary<byte, WinterBeing> VictimBy = new();
@@ -231,7 +231,16 @@ internal static partial class WinterSummon
         try { return p.Data.Tasks != null ? p.Data.Tasks.Count : 0; } catch { return 0; }
     }
 
-    internal static bool Shielded(PlayerControl target) => GroupShield && Alive(target) && !IsImp(target);
+    internal static bool Shielded(PlayerControl target) => GroupShield && Alive(target) && !IsImp(target) && !IsNeutral(target);
+
+    /// <summary>Neutral nach den Rollen von The Other Roles und der Add-ons (Unknown's Collection haengt ihre Rollen an dieselbe
+    /// Liste): der Segen gilt nur der Crew (D06, 26.12.).</summary>
+    private static bool IsNeutral(PlayerControl p)
+    {
+        try { foreach (var role in RoleInfo.getRoleInfoForPlayer(p, false)) if (role != null && role.isNeutral) return true; }
+        catch { }
+        return false;
+    }
 
     private static bool LocalAlive() => Alive(PlayerControl.LocalPlayer);
 
@@ -592,7 +601,13 @@ internal static partial class WinterSummon
                 if (!_built || !Finite(x, y)) return;
                 if (kind == EvShield)
                 {
-                    if (!Alive(sender) || !GroupShield) return;          // kommt vom Client des Moerders
+                    // kommt vom Client des Moerders (D11: nur wer toeten kann), bei einer Bombe vom Opfer selbst; der Host darf immer
+                    if (sender == null || !GroupShield) return;
+                    if (sender.PlayerId != pid && !UnknownsNet.SenderIsHost(sender) && !(Alive(sender) && KillGate.MayKill(sender)))
+                    {
+                        ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} blessing reported as spent by {sender.Data?.PlayerName ?? "?"}, ignored");
+                        return;
+                    }
                     ApplyShieldUsed(pid);
                     return;
                 }

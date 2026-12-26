@@ -70,7 +70,7 @@ namespace UnknownsColdCase {
             Patches = CustomOption.Create(2253, g, "Black Ice Patches", false);
             Count = CustomOption.Create(2254, g, "Number Of Ice Patches", 4f, 2f, 8f, 1f, Patches);
             ColdCaseHandshake.Subs[SubPlace] = OnPlace;
-            ColdCaseHandshake.GameplayFeatures.Add(() => WinterExtras.On(Patches, false));
+            ColdCaseHandshake.AddFeature("Black Ice Patches", () => Patches);
         }
 
         private static bool Wanted() => WinterExtras.On(Patches, false) && ColdCaseHandshake.HostHasColdCase();
@@ -98,6 +98,7 @@ namespace UnknownsColdCase {
                 placedThisStretch = false;
                 return;
             }
+            DrawNext();
             if ((ColdCaseFrame.AmHost || ColdCaseFrame.FreePlay) && !DiagNoHost) HostTick();
         }
 
@@ -278,20 +279,33 @@ namespace UnknownsColdCase {
         }
 
         // ---------------------------------------------------------------- every client
+        // The ice is slippery at once; the pictures follow one after the other (DrawNext).
         private static void Place(List<Patch> list) {
             Thaw();
             patches.AddRange(list);
-            foreach (var q in patches) {
-                var sheet = Sheet(q);
-                var go = new GameObject("ColdCase_BlackIce") { layer = 8 };
+        }
+
+        /// <summary>One piece of work per frame until every patch has its picture: first the photo of the floor, in the next
+        /// frame the drawing. All of them in one frame made a visible hitch (D16, 2026-12-26).</summary>
+        private static void DrawNext() {
+            if (views.Count >= patches.Count) return;
+            var q = patches[views.Count];
+            GameObject go = null;
+            try {
+                if (floorPhoto == null) { SheetSize(q, out int w, out int h); floorPhoto = Photo(q.C, w, h); return; }
+                var sheet = Sheet(q, floorPhoto);
+                sheets.Add(sheet);
+                go = new GameObject("ColdCase_BlackIce") { layer = 8 };
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 go.hideFlags |= HideFlags.HideAndDontSave;
                 go.AddComponent<SpriteRenderer>().sprite = sheet;
                 go.transform.position = Fast.V3(q.C.x, q.C.y, LieZ(q));
-                views.Add(go);
-                sheets.Add(sheet);
-            }
+            } catch (Exception e) { WinterExtras.LogOnce("black ice picture", e); }
+            floorPhoto = null;
+            views.Add(go);                                    // also a failed one: the next patch is due
         }
+
+        private static Color32[] floorPhoto;                  // of the patch that is drawn next
 
         /// <summary>Behind everybody who can stand on the patch (players sit at y / 1000), in front of the floor.
         /// Furniture that is a picture of its own lies in front too, and is cut out of the sheen anyway.</summary>
@@ -312,6 +326,7 @@ namespace UnknownsColdCase {
 
         private static void Thaw() {
             patches.Clear();
+            floorPhoto = null;
             foreach (var go in views) if (go != null) UnityEngine.Object.Destroy(go);
             views.Clear();
             foreach (var s in sheets) {
@@ -489,8 +504,13 @@ namespace UnknownsColdCase {
             return artPx;
         }
 
-        private static Sprite Sheet(Patch q) {
-            int w = Mathf.CeilToInt(2.1f * q.Rx * Ppu), h = Mathf.CeilToInt(2.1f * q.Ry * Ppu);
+        private static void SheetSize(Patch q, out int w, out int h) {
+            w = Mathf.CeilToInt(2.1f * q.Rx * Ppu);
+            h = Mathf.CeilToInt(2.1f * q.Ry * Ppu);
+        }
+
+        private static Sprite Sheet(Patch q, Color32[] photo) {
+            SheetSize(q, out int w, out int h);
             var c = new WinterCanvas((w - 0.5f) / Ppu, (h - 0.5f) / Ppu, Ppu, w * 0.5f / Ppu, h * 0.5f / Ppu);
             float rx = q.Rx, ry = q.Ry;
             // the drawn puddle (extras_art), stretched to this patch and thin enough that the floor shows through
@@ -511,7 +531,6 @@ namespace UnknownsColdCase {
             Fill((x, y) => Mathf.Min(WinterCanvas.Capsule(x, y, 0.1f, 0.05f, 0.45f, 0.3f, 0.008f), WinterCanvas.Capsule(x, y, 0.45f, 0.3f, 0.62f, 0.22f, 0.008f)), crack, 0.01f);
             Fill((x, y) => WinterCanvas.Capsule(x, y, 0.1f, 0.05f, 0.2f, -0.25f, 0.008f), crack, 0.01f);
             try {
-                var photo = Photo(q.C, w, h);
                 var floor = FloorMask(q, photo, w, h);
                 c.Mask(floor);
                 if (WinterExtrasDiag.On) DiagSave(q, photo, floor, w, h);

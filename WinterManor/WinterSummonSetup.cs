@@ -91,13 +91,14 @@ internal static class WinterSummonSetup
             try
             {
                 if (!WinterSummon.GroupShield || __instance == null) return;
+                // Dieselben Bedingungen wie TORs eigener Prefix: sonst ginge der Schild bei einem Klick verloren, den TOR ohnehin verwirft.
+                if (!KillGate.ClickCounts(__instance)) return;
                 var lp = PlayerControl.LocalPlayer;
                 var target = __instance.currentTarget;
-                if (lp == null || target == null || __instance.isCoolingDown || target.PlayerId == lp.PlayerId) return;
-                // Dieselben Bedingungen wie TORs eigener Prefix: sonst ginge der Schild bei einem Klick verloren, den TOR ohnehin verwirft.
-                if (!__instance.isActiveAndEnabled || !lp.CanMove || lp.Data == null || lp.Data.IsDead) return;
-                if (global::TheOtherRoles.TheOtherRoles.Deputy.handcuffedPlayers.Contains(lp.PlayerId)) return;
-                if (!WinterSummon.Shielded(target)) return;
+                if (target.PlayerId == lp.PlayerId || !WinterSummon.Shielded(target)) return;
+                // Lebt der Postfix oben, entscheidet zuerst TOR (Medic, Erstkill-Schild, Blank) und dann er; hier nur der Notweg (D03, 26.12.)
+                TorKillCheckGuard.Ensure("Perchta's shield (kill button)", false);
+                if (TorKillCheckGuard.Alive() != false || KillGate.TorStopsKill(lp, target)) return;
                 WinterSummon.UseShield(target);
                 __instance.currentTarget = null;
                 lp.SetKillTimer(GameOptionsManager.Instance.currentNormalGameOptions.KillCooldown);

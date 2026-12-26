@@ -62,7 +62,7 @@ namespace UnknownsColdCase {
             MoveEvery = CustomOption.Create(2241, g, "Seconds Before The Mistletoe Moves", 45f, 20f, 120f, 5f, Truce);
             ColdCaseHandshake.Subs[SubHang] = OnHang;
             ColdCaseHandshake.Subs[SubGone] = OnGone;
-            ColdCaseHandshake.GameplayFeatures.Add(() => WinterExtras.On(Truce, false));
+            ColdCaseHandshake.AddFeature("Mistletoe Truce", () => Truce);
         }
 
         private static bool Wanted() => WinterExtras.On(Truce, false) && ColdCaseHandshake.HostHasColdCase();

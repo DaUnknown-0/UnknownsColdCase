@@ -16,6 +16,8 @@
 //     Hintergrund, vier gleichzeitig, Wiederholung mit Pause. Antwortet das Repo mit 401/403/404 (privat oder noch
 //     nicht angelegt), schreibt der Store EINE Zeile ins Log und versucht es erst beim naechsten Start wieder; die
 //     Mod laeuft dann ohne Kostueme, Winterkarten und Haustiere.
+//   - Reihenfolge: Kostueme, Karten und Bilder zuerst, die Vorspanne zuletzt. Waehlt der Host eine Winterkarte, deren Pakete
+//     hier noch in der Schlange stehen, kommen sie nach ganz vorn (D14). Den Ladestand zeigt Forgotten Fixes (DownloadBoard).
 //   - Wer etwas braucht, fragt Ready("hats_") usw. oder meldet sich mit WhenReady an (Kostueme, Karten melden sich
 //     dann nachtraeglich an, sobald ihre Pakete da sind).
 //   - Aufraeumen: sind alle Pakete bestaetigt, loescht der Store im eigenen Ordner alles, was nicht zum Katalog
@@ -34,9 +36,9 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace UnknownsColdCase;
 
@@ -47,7 +49,6 @@ internal static class ColdCaseAssets
     internal const string DefaultSourceBase = "https://raw.githubusercontent.com/DaUnknown-0/UnknownsColdCase-Assets/";
     private const string StampFile = "verified.txt";
     private const int Parallel = 4;
-    private const float StallSeconds = 45f;
     private const int MaxTries = 3;
     private static readonly float[] Backoff = { 0f, 15f, 60f };
 
@@ -68,6 +69,8 @@ internal static class ColdCaseAssets
         public Dictionary<string, (long Off, int Len)> Index;
         public int Tries;
         public float RetryAt;
+        public long Got;                                 // Bytes des laufenden Downloads
+        public bool Loading;
     }
 
     // Katalog der DLL; dazu kommen zur Laufzeit die Pakete der Online-Kostueme (AddExtra, ColdCaseExtraCostumes).
@@ -389,10 +392,89 @@ internal static class ColdCaseAssets
             else
             {
                 Log($"{Total - bad.Count}/{Total} packages verified, {bad.Count} missing or changed ({ms} ms), loading from {Source}");
+                bad = bad.OrderBy(n => Awaited(n) ? 0 : 1).ToList();
+                BoardStart(bad);
                 lock (Queue) foreach (var n in bad) if (!Queue.Contains(n)) Queue.Add(n);
             }
         });
     }
+
+    /// <summary>Darauf wartet jemand. Die Vorspanne kommen leise nach, ohne sie beginnt die Runde mit dem normalen Vorspann.</summary>
+    private static bool Awaited(string name) => !name.StartsWith("intro_", StringComparison.OrdinalIgnoreCase);
+
+    // ------------------------------------------------------------------ Ladestand fuer alle Mods (C20, DownloadBoard)
+
+    private static volatile List<string> _board;             // erwartete Pakete, die beim Start fehlten; null = nichts anzuzeigen
+    private static long _boardAt;
+
+    private static void BoardStart(List<string> missing)
+    {
+        var mine = missing.Where(n => { lock (Gate) return ByName.TryGetValue(n, out var e) && e.Url == null && Awaited(n); }).ToList();
+        _board = mine.Count > 0 ? mine : null;
+    }
+
+    /// <summary>Zweimal je Sekunde die Summe eintragen; fertig, aufgegeben oder nicht erreichbar nimmt den Eintrag weg.</summary>
+    private static void BoardTick(long now)
+    {
+        var names = _board;
+        if (names == null || now < _boardAt) return;
+        _boardAt = now + 500;
+        long done = 0, total = 0;
+        bool open = false;
+        lock (Gate)
+            foreach (var n in names)
+            {
+                if (!ByName.TryGetValue(n, out var e)) continue;
+                total += e.Size;
+                if (e.OkLength > 0) { done += e.Size; continue; }
+                done += Math.Min(Interlocked.Read(ref e.Got), e.Size);
+                if (e.Loading || e.Tries < MaxTries) open = true;
+            }
+        if (open && !_unavailable) { DownloadBoard.Report(ColdCasePlugin.PluginName, done, total); return; }
+        _board = null;
+        DownloadBoard.Done(ColdCasePlugin.PluginName);
+    }
+
+    // ------------------------------------------------------------------ gewaehlte Karte zuerst (D14)
+
+    // Kartenschluessel bei Atlas und Namensanfang der Pakete ("glacier_map.hwp", "glacier_tasks.hwp", ...)
+    private static readonly (string Key, string Prefix)[] MapPackages =
+    {
+        ("glacier", "glacier_"), ("krampusmarket", "krampusmarket_"), ("polarwinter", "polarwinter_"), ("wintermanor", "wmanor_"),
+    };
+    private static long _preferAt;
+    private static string _preferred;
+    private static bool _noRequestedKey;                     // Atlas fehlt oder ist zu alt: nicht jede Sekunde neu scheitern
+
+    private static void PreferRequestedMap()
+    {
+        if (_noRequestedKey || !ColdCasePlugin.HasAtlas) return;
+        lock (Queue) if (Queue.Count == 0) return;
+        string key;
+        try { key = RequestedMapKey(); }
+        catch (Exception e)
+        {
+            _noRequestedKey = true;
+            Log($"map preference off ({e.GetType().Name})");
+            return;
+        }
+        if (string.IsNullOrEmpty(key)) return;
+        string prefix = MapPackages.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Prefix;
+        if (prefix == null) return;                          // keine Karte von Cold Case
+        int moved;
+        lock (Queue)
+        {
+            var mine = Queue.Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (mine.Count == 0 || Queue.Take(mine.Count).SequenceEqual(mine)) return;
+            foreach (var n in mine) Queue.Remove(n);
+            Queue.InsertRange(0, mine);
+            moved = mine.Count;
+        }
+        if (_preferred != key) { _preferred = key; Log($"host chose '{key}': {moved} package(s) moved to the front of the download queue"); }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static string RequestedMapKey() => UnknownsAtlas.AtlasMaps.RequestedKey;
 
     /// <summary>Ein Paket voll pruefen (Groesse, SHA-256, Inhaltsverzeichnis). Hintergrund.</summary>
     private static bool Check(Entry e)
@@ -426,6 +508,7 @@ internal static class ColdCaseAssets
         if (tick < _nextTick) return;
         _nextTick = tick + 100;
         if (!Fast.Alive(_host)) return;
+        BoardTick(tick);
         if (_stampsDirty && _active == 0 && !_saving)
         {
             _stampsDirty = false;
@@ -445,6 +528,7 @@ internal static class ColdCaseAssets
             Task.Run(() => { Cleanup(); _saving = false; });
         }
         if (_unavailable) return;
+        if (tick >= _preferAt) { _preferAt = tick + 1000; PreferRequestedMap(); }
         lock (Queue)
         {
             int scanned = 0;
@@ -458,6 +542,7 @@ internal static class ColdCaseAssets
                 Queue.RemoveAt(0);
                 if (e.Tries >= MaxTries) continue;
                 e.Tries++;
+                e.Loading = true;
                 _active++;
                 BepInEx.Unity.IL2CPP.Utils.MonoBehaviourExtensions.StartCoroutine(_host, Fetch(e));
             }
@@ -466,40 +551,16 @@ internal static class ColdCaseAssets
 
     private static IEnumerator Fetch(Entry e)
     {
-        var www = new UnityWebRequest();
-        www.SetMethod(UnityWebRequest.UnityWebRequestMethod.Get);
-        www.SetUrl(UrlOf(e));
-        www.SetRequestHeader("User-Agent", $"UnknownsColdCase/{ColdCasePlugin.PluginVersion}");
-        www.downloadHandler = new DownloadHandlerBuffer();
-        // No fixed deadline: a 60 MB film takes longer than a minute or two on a slow line. Only a standstill ends the request.
-        www.timeout = 3600;
-        var op = www.SendWebRequest();
-        float movedAt = Time.realtimeSinceStartup;
-        ulong got = 0;
-        bool stalled = false;
-        while (!op.isDone && !stalled)
-        {
-            float now = Time.realtimeSinceStartup;
-            ulong n = www.downloadedBytes;
-            if (n != got) { got = n; movedAt = now; }
-            else stalled = now - movedAt > StallSeconds;
-            yield return null;
-        }
-        byte[] data = null;
-        string error = stalled ? $"no data for {StallSeconds:0} s after {got / 1024} KB" : null;
-        long code = www.responseCode;
-        if (stalled) { }
-        else if (www.isNetworkError || www.isHttpError) error = code > 0 ? $"HTTP {code}" : www.error ?? "network error";
-        else data = www.downloadHandler.data;
-        www.downloadHandler.Dispose();
-        www.Dispose();
-        if (error == null)
-        {
-            var write = Task.Run(() => Store(e, data));
-            while (!write.IsCompleted) yield return null;
-            error = write.IsFaulted ? write.Exception?.GetBaseException().Message : write.Result;
-        }
+        // Direkt auf die Platte und dabei geprueft (FileDownload): kein Paket liegt mehr ganz im Speicher oder wird im
+        // Hauptthread umkopiert (40 MB standen dort fast eine halbe Sekunde). Nur Stillstand bricht ab, keine langsame Leitung.
+        string url = UrlOf(e), agent = $"UnknownsColdCase/{ColdCasePlugin.PluginVersion}";
+        var load = Task.Run(() => Load(e, url, agent));
+        while (!load.IsCompleted) yield return null;
+        string error = load.IsFaulted ? load.Exception?.GetBaseException().Message ?? "download failed" : load.Result;
+        bool pointless = error != null && FileDownload.Pointless(error);
         _active--;
+        e.Loading = false;
+        Interlocked.Exchange(ref e.Got, 0);
         if (error == null)
         {
             _loaded++;
@@ -507,13 +568,13 @@ internal static class ColdCaseAssets
             if (_active == 0 && ReadyCount == Total) Log($"all {Total} packages ready ({_loaded} downloaded since start)");
             yield break;
         }
-        if (e.Url != null && (code == 401 || code == 403 || code == 404))
+        if (e.Url != null && pointless)
         {
             // Online-Kostuem: Paket fehlt (noch) im Repo; nur dieses Paket aufgeben, der Rest laeuft weiter
             Warn($"{e.Name}: {error.Trim()} at {e.Url}, skipped until the next start");
             yield break;
         }
-        if (code == 401 || code == 403 || code == 404)
+        if (pointless)
         {
             // Repo privat oder (noch) nicht da: eine Zeile, kein weiterer Versuch in dieser Sitzung.
             if (!_unavailable)
@@ -537,19 +598,15 @@ internal static class ColdCaseAssets
         }
     }
 
-    /// <summary>Hintergrund: Groesse, SHA-256 und Inhaltsverzeichnis pruefen, daneben schreiben, an den Platz schieben.</summary>
-    private static string Store(Entry e, byte[] data)
+    /// <summary>Hintergrund: laden (Groesse und SHA-256 prueft FileDownload, erst dann kommt die Datei an ihren Platz) und
+    /// das Inhaltsverzeichnis lesen. null = fertig, sonst der Grund.</summary>
+    private static async Task<string> Load(Entry e, string url, string agent)
     {
-        if (data == null || data.Length != e.Size) return $"size {data?.Length ?? 0} instead of {e.Size}";
-        string hash;
-        using (var sha = SHA256.Create()) hash = Convert.ToHexString(sha.ComputeHash(data)).ToLowerInvariant();
-        if (hash != e.Sha256) return "checksum does not match";
-        Directory.CreateDirectory(Path.GetDirectoryName(e.File));
-        string path = e.File, tmp = path + ".part";
-        File.WriteAllBytes(tmp, data);
-        File.Move(tmp, path, true);
-        var fi = new FileInfo(path);
-        var idx = ReadIndex(path, fi.Length);
+        string error = await FileDownload.ToFile(url, e.File, e.Size, e.Sha256, agent,
+            n => Interlocked.Exchange(ref e.Got, n), CancellationToken.None).ConfigureAwait(false);
+        if (error != null) return error;
+        var fi = new FileInfo(e.File);
+        var idx = ReadIndex(e.File, fi.Length);
         if (idx == null) return "package index unreadable";
         lock (Gate) { e.OkLength = fi.Length; e.OkTicks = fi.LastWriteTimeUtc.Ticks; e.Index = idx; e.StatAt = Environment.TickCount64; }
         return null;

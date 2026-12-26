@@ -8,9 +8,10 @@
  *  - Every client says hello to everyone: its Cold Case version (four parts) and whether its costume hats are
  *    registered (WinterCostumes.HatsRegistered). Sent once a local player exists, again whenever somebody joins.
  *  - EveryoneHasColdCase(): every other client in the lobby said hello with the same version.
- *  - Lobby: while a Cold Case feature with gameplay effect is on (GameplayFeatures, the maps add themselves there) and
- *    somebody is missing, the host sees a warning with the names and the game does not start. Costumes do not count:
- *    a guest without the mod just does not see them.
+ *  - Lobby: while a Cold Case feature with gameplay effect is on (AddFeature) and somebody is missing, the host sees a
+ *    warning with the names and the features that are on (D17, 2026-12-26), and the game does not start. "Play without
+ *    Cold Case" next to START switches exactly these features off for one round (FeaturePause.cs). Costumes do not count:
+ *    a guest without the mod just does not see them. A winter map is checked by Unknown's Atlas, not here.
  *
  * RPC module byte 246 on UC's channel 230 (see ID-Registry.md): Sub 0 hello [major][minor][build][revision][packs],
  * Sub 1 reload the online costume list (only from the mod author, ColdCaseOwner). Subs from 10 belong to the winter
@@ -39,9 +40,23 @@ namespace UnknownsColdCase {
         private static readonly Dictionary<int, Peer> peers = new();       // by ClientId
         private static bool sent;
 
-        /// <summary>Features that need Cold Case on every client (a winter map is picked, ...). Any true blocks the start
-        /// while somebody lacks the mod.</summary>
-        internal static readonly List<Func<bool>> GameplayFeatures = new();
+        private sealed class Feature { public string Name; public Func<bool> On; public FeaturePause.Switch Off; }
+
+        // Features that need Cold Case on every client. Any one that is on blocks the start while somebody lacks the mod.
+        private static readonly List<Feature> features = new();
+
+        /// <summary>A host option (off by default) with an effect on the round. name: as the options menu shows it.</summary>
+        internal static void AddFeature(string name, Func<CustomOption> option) =>
+            features.Add(new Feature { Name = name, On = () => WinterExtras.On(option(), false), Off = FeaturePause.Option(option) });
+
+        /// <summary>A rule with a menu of its own. id is stored in the config by FeaturePause.</summary>
+        internal static void AddFeature(string name, string id, Func<bool> on, Action<bool> set) =>
+            features.Add(new Feature { Name = name, On = on, Off = FeaturePause.Own(id, on, set) });
+
+        /// <summary>The button "Play without Cold Case". After the last AddFeature.</summary>
+        internal static void RegisterPause(BepInEx.Configuration.ConfigFile config) =>
+            FeaturePause.Register("Cold Case", config, () => Blockers().Count > 0, De, s => ColdCasePlugin.Logger?.LogInfo($"{LogPrefix} {s}"),
+                features.Select(f => f.Off).ToArray());
 
         /// <summary>Receivers of the winter features (WinterSnowballs, ...): sub byte -> handler(reader, sender). The sender is
         /// the owner of the object the message arrived on, never a field of the payload.</summary>
@@ -160,10 +175,16 @@ namespace UnknownsColdCase {
         private static bool De() { try { return UCLocalization.ActiveCode == "german"; } catch { return false; } }
 
         internal static bool AnyFeatureOn() {
-            foreach (var f in GameplayFeatures) {
-                try { if (f()) return true; } catch { }
-            }
+            foreach (var f in features) if (IsOn(f)) return true;
             return false;
+        }
+
+        private static bool IsOn(Feature f) { try { return f.On(); } catch { return false; } }
+
+        /// <summary>Names of the features that are on, for the messages: "Christmas Cookies, Krampus Event".</summary>
+        internal static string FeaturesOn(int most) {
+            var on = features.Where(IsOn).Select(f => f.Name).ToList();
+            return on.Count <= most ? string.Join(", ", on) : $"{string.Join(", ", on.Take(most))} +{on.Count - most}";
         }
 
         /// <summary>What keeps the game from starting, empty when nothing does.</summary>
@@ -193,6 +214,7 @@ namespace UnknownsColdCase {
         static class LobbyPatch {
             private static float nextCheck;
             private static List<string> blockers = new();
+            private static string warning;
             private static bool lastPacks;
 
             [HarmonyPriority(Priority.Low - 2)]           // after the warnings of other mods in the same text
@@ -204,15 +226,15 @@ namespace UnknownsColdCase {
                     }
                     var ac = AmongUsClient.Instance;
                     if (!Fast.Alive(ac) || !ac.AmHost || __instance.startState == GameStartManager.StartingStates.Countdown) return;
-                    if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 0.5f; blockers = Blockers(); }
+                    if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 0.5f; blockers = Blockers(); warning = null; }
                     if (blockers.Count == 0) return;
                     var text = __instance.GameStartText;
                     if (text == null) return;
                     const string marker = "Unknown's Cold Case";
                     if (text.text != null && text.text.Contains(marker)) return;
-                    string msg = De() ? $"<color=#8CD9FFFF>{marker} fehlt oder ist anders: {string.Join(", ", blockers)}</color>"
-                                      : $"<color=#8CD9FFFF>{marker} missing or different: {string.Join(", ", blockers)}</color>";
-                    text.text = string.IsNullOrEmpty(text.text) ? msg : text.text + "\n" + msg;
+                    warning ??= De() ? $"<color=#8CD9FFFF>{marker} fehlt oder ist anders: {string.Join(", ", blockers)}\n<size=80%>wegen: {FeaturesOn(4)}</size></color>"
+                                     : $"<color=#8CD9FFFF>{marker} missing or different: {string.Join(", ", blockers)}\n<size=80%>needed for: {FeaturesOn(4)}</size></color>";
+                    text.text = string.IsNullOrEmpty(text.text) ? warning : text.text + "\n" + warning;
                     __instance.GameStartTextParent.SetActive(true);
                 } catch { }
             }
@@ -227,8 +249,8 @@ namespace UnknownsColdCase {
                     if (ac == null || !ac.AmHost || FreePlay()) return true;
                     var b = Blockers();
                     if (b.Count == 0) return true;
-                    string msg = De() ? $"Start gesperrt: Unknown's Cold Case fehlt bei {string.Join(", ", b)}. Winterkarte abwählen oder die Mod installieren lassen."
-                                      : $"Start blocked: Unknown's Cold Case missing for {string.Join(", ", b)}. Pick another map or have them install the mod.";
+                    string msg = De() ? $"Start gesperrt: Unknown's Cold Case fehlt bei {string.Join(", ", b)}, wegen: {FeaturesOn(8)}. \"Ohne Cold Case spielen\" neben START drücken oder die Mod installieren lassen."
+                                      : $"Start blocked: Unknown's Cold Case missing for {string.Join(", ", b)}, needed for: {FeaturesOn(8)}. Press \"Play without Cold Case\" next to START or have them install the mod.";
                     try { HudManager.Instance?.Notifier?.AddDisconnectMessage(msg); } catch { }
                     ColdCasePlugin.Logger?.LogWarning($"{LogPrefix} {msg}");
                     return false;

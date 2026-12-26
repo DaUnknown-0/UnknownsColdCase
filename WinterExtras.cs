@@ -8,7 +8,7 @@
  *   - Host options (TOR settings, General tab, block "Cold Case: Winter Extras", ids 2230-2249, see ID-Registry.md).
  *     2236-2238 are the Krampus event (WinterKrampus.cs).
  *     Looks only (snowman bodies, lobby snowballs) default to on, everything with an effect on the round defaults to
- *     off and joins ColdCaseHandshake.GameplayFeatures, so the host cannot start while somebody lacks the mod.
+ *     off and joins the start check (ColdCaseHandshake.AddFeature), so the host cannot start while somebody lacks the mod.
  *   - One HudManager.Update postfix that ticks every feature (each in its own try, one broken feature must not take
  *     the others down).
  *   - WinterCanvas: a small painter for runtime artwork in the game's look (flat fill, one shadow tone, dark outline),
@@ -38,6 +38,7 @@ namespace UnknownsColdCase {
                 // Feedback 18.12. (Lobby-Clip): ein Wurfgeraeusch und ein "Aua" beim Treffer; gilt auch fuer die Schneebaelle der Plaetzchen
                 SnowballSounds = CustomOption.Create(2239, g, "Snowball Sounds", true);
                 WinterTree.CreateOptions();            // option 2245
+                WinterNewYear.CreateOptions();         // option 2246
                 NicholasBoots = CustomOption.Create(2235, g, "St. Nicholas Boots (First Round)", false);
                 KrampusEvent = CustomOption.Create(2236, g, "Krampus Event", false);
                 KrampusEarliest = CustomOption.Create(2237, g, "Earliest Seconds Into A Round", 40f, 20f, 120f, 10f, KrampusEvent);
@@ -50,9 +51,9 @@ namespace UnknownsColdCase {
                 WinterSnowballs.Boot();
                 WinterKrampus.Boot();
                 WinterSummonSetup.CreateOptions();
-                ColdCaseHandshake.GameplayFeatures.Add(() => On(Footprints, false));
-                ColdCaseHandshake.GameplayFeatures.Add(() => On(NicholasBoots, false));
-                ColdCaseHandshake.GameplayFeatures.Add(() => On(KrampusEvent, false));
+                ColdCaseHandshake.AddFeature("Footprints In The Snow", () => Footprints);
+                ColdCaseHandshake.AddFeature("St. Nicholas Boots", () => NicholasBoots);
+                ColdCaseHandshake.AddFeature("Krampus Event", () => KrampusEvent);
             } catch (Exception e) {
                 ColdCasePlugin.Logger?.LogError($"[ColdCase/Extras] CreateOptions failed: {e}");
             }
@@ -94,6 +95,8 @@ namespace UnknownsColdCase {
                 try { WinterKrampus.Tick(dt); } catch (Exception e) { LogOnce("krampus", e); }
                 try { WinterMistletoe.Tick(dt); } catch (Exception e) { LogOnce("mistletoe", e); }
                 try { WinterTree.Tick(dt); } catch (Exception e) { LogOnce("tree", e); }
+                try { WinterNewYear.Tick(dt); } catch (Exception e) { LogOnce("new year", e); }
+                try { WinterTitles.Tick(dt); } catch (Exception e) { LogOnce("titles tick", e); }
                 try { WinterSnowVents.Tick(dt); } catch (Exception e) { LogOnce("snow vents", e); }
                 try { WinterBlackIce.Tick(dt); } catch (Exception e) { LogOnce("WinterBlackIce", e); }
                 try { WinterBlizzard.Tick(dt); } catch (Exception e) { LogOnce("blizzard", e); }
@@ -160,6 +163,9 @@ namespace UnknownsColdCase {
         }
 
         // ---- drawing
+        // Mathf.Clamp01 is a call into the game's own runtime, too dear for every pixel
+        private static float C01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+
         private void Blend(int i, Color c, float cover) {
             float sa = c.a * cover;
             if (sa <= 0f) return;
@@ -179,7 +185,7 @@ namespace UnknownsColdCase {
                 for (int i = 0; i < W; i++) {
                     float d = sdf((i + 0.5f) * px - Ox, y);
                     if (d > f) continue;
-                    Blend(j * W + i, c, Mathf.Clamp01(0.5f - d / f));
+                    Blend(j * W + i, c, C01(0.5f - d / f));
                 }
             }
         }
@@ -193,8 +199,8 @@ namespace UnknownsColdCase {
                     float d = sdf((i + 0.5f) * px - Ox, y);
                     if (d > px) continue;
                     int k = j * W + i;
-                    Blend(k, line, Mathf.Clamp01(0.5f - d / px));
-                    Blend(k, fill, Mathf.Clamp01(0.5f - (d + lineW) / px));
+                    Blend(k, line, C01(0.5f - d / px));
+                    Blend(k, fill, C01(0.5f - (d + lineW) / px));
                 }
             }
         }
@@ -212,18 +218,18 @@ namespace UnknownsColdCase {
             if (src == null || sw < 1 || sh < 1 || src.Length < sw * sh) return;
             for (int j = 0; j < H; j++) {
                 float v = (j + 0.5f) / H * sh - 0.5f;
-                int y0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, sh - 1), y1 = Mathf.Min(y0 + 1, sh - 1);
-                float fy = Mathf.Clamp01(v - y0);
+                int y0 = Math.Clamp((int)MathF.Floor(v), 0, sh - 1), y1 = Math.Min(y0 + 1, sh - 1);
+                float fy = C01(v - y0);
                 for (int i = 0; i < W; i++) {
                     float u = (i + 0.5f) / W * sw - 0.5f;
-                    int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, sw - 1), x1 = Mathf.Min(x0 + 1, sw - 1);
-                    float fx = Mathf.Clamp01(u - x0);
+                    int x0 = Math.Clamp((int)MathF.Floor(u), 0, sw - 1), x1 = Math.Min(x0 + 1, sw - 1);
+                    float fx = C01(u - x0);
                     Color32 a = src[y0 * sw + x0], b = src[y0 * sw + x1], c = src[y1 * sw + x0], d = src[y1 * sw + x1];
                     // weight the colours by their alpha, or the transparent surroundings bleed dark into the rim
                     float wa = (1f - fx) * (1f - fy) * a.a, wb = fx * (1f - fy) * b.a, wc = (1f - fx) * fy * c.a, wd = fx * fy * d.a;
                     float sum = wa + wb + wc + wd;
                     if (sum <= 0f) continue;
-                    var col = new Color((a.r * wa + b.r * wb + c.r * wc + d.r * wd) / sum / 255f, (a.g * wa + b.g * wb + c.g * wc + d.g * wd) / sum / 255f,
+                    var col = Fast.Rgba((a.r * wa + b.r * wb + c.r * wc + d.r * wd) / sum / 255f, (a.g * wa + b.g * wb + c.g * wc + d.g * wd) / sum / 255f,
                                         (a.b * wa + b.b * wb + c.b * wc + d.b * wd) / sum / 255f, sum / 255f * alpha);
                     Blend(j * W + i, col, 1f);
                 }
@@ -234,7 +240,7 @@ namespace UnknownsColdCase {
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = name };
             var px = new Color32[W * H];
             for (int i = 0; i < px.Length; i++)
-                px[i] = Fast.C32((byte)(Mathf.Clamp01(_r[i]) * 255f), (byte)(Mathf.Clamp01(_g[i]) * 255f), (byte)(Mathf.Clamp01(_b[i]) * 255f), (byte)(Mathf.Clamp01(_a[i]) * 255f));
+                px[i] = Fast.C32((byte)(C01(_r[i]) * 255f), (byte)(C01(_g[i]) * 255f), (byte)(C01(_b[i]) * 255f), (byte)(C01(_a[i]) * 255f));
             Fast.Pixels(tex, px);
             tex.Apply(false, true);
             tex.hideFlags |= HideFlags.HideAndDontSave | HideFlags.DontUnloadUnusedAsset;

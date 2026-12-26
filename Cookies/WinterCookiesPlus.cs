@@ -230,7 +230,7 @@ namespace UnknownsColdCase {
             WinterCookies.cookies.Add(new WinterCookies.Cookie { Index = idx, Pos = pos, Kind = kind });
             CookieFx.RebuildCookies();
             var lp = PlayerControl.LocalPlayer;
-            if (lp != null && lp.PlayerId == pid) CookieFx.ShowHint(WinterCookies.De() ? "Trick Cookie gelegt" : "Trick Cookie laid");
+            if (lp != null && lp.PlayerId == pid) CookieFx.ShowHint(WinterCookies.De() ? "Trick Cookie gelegt" : "Trick Cookie laid", true);   // only impostors lay one
             Log($"player {pid} laid a Trick Cookie ({WinterCookies.KindNames[kind]}) at {pos.x:F1},{pos.y:F1}.");
         }
 
