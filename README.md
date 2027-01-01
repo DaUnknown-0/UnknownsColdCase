@@ -1,5 +1,9 @@
 # Unknown's Cold Case
 
+> **Unknown's Cold Case geht in Rust weiter: [ColdCase-rust](https://github.com/DaUnknown-0/ColdCase-rust).** Version 1.1.1 ist die letzte in C#. Sie holt die Rust-Fassungen aller
+> installierten Mods von uns selbst und bittet um einen Neustart, deine Einstellungen bleiben. Klappt ein Start nicht, kommen die C#-Mods zurück.
+> Für das 64-Bit-Spiel (Epic Games, Microsoft Store) gibt es keine Rust-Fassung, dort bleibt es bei 1.1.1.
+
 Winter-Add-on für [Unknown's Collection](https://github.com/DaUnknown-0/UnknownsCollection) (The Other Roles, Among Us) ·
 Copyright (C) 2026 DaUnknown-0 · GPL-3.0-or-later
 
@@ -80,7 +84,7 @@ taggen und pushen, dann die Mod.
 
 ## Release
 
-Tag `vX.Y.Z` (stabil) oder `vX.Y.Z.W` (Testversion, Prerelease) pushen; die CI baut gegen TOR, das neueste UC- und
-Atlas-Release und hängt `UnknownsColdCase.dll` an.
+Den Workflow „Release“ von Hand mit der Nummer starten (`vX.Y.Z`); die CI baut gegen TOR, das neueste UC- und
+Atlas-Release und legt `UnknownsColdCase.dll` in einen Entwurf.
 
 Lizenz: GPL-3.0-or-later, siehe [LICENSE](LICENSE). Basiert auf The Other Roles (GPL-3.0).

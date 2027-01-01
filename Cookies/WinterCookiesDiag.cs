@@ -346,16 +346,6 @@ namespace UnknownsColdCase {
                     var describe = AccessTools.Method(AccessTools.TypeByName("UsefulTORStuff.GhostKillFeed"), "Describe");
                     Log("kill feed: " + (describe?.Invoke(null, new object[] { dp, true }) ?? "(UTS missing)"));
                 } catch (Exception e) { Log($"kill feed failed: {e.InnerException?.Message ?? e.Message}"); }
-                try {
-                    var list = AccessTools.Field(AccessTools.TypeByName("TrackerExportPlugin.TrackerExportPluginMain"), "DeadPlayers")?.GetValue(null) as System.Collections.IEnumerable
-                               ?? AccessTools.Property(AccessTools.TypeByName("TrackerExportPlugin.TrackerExportPluginMain"), "DeadPlayers")?.GetValue(null) as System.Collections.IEnumerable;
-                    if (list == null) { Log("export: (missing)"); return; }
-                    foreach (var d in list) {
-                        var t = d.GetType();
-                        if ((t.GetProperty("Player")?.GetValue(d) as string) != victim.Data.PlayerName) continue;
-                        Log($"export: killer '{t.GetProperty("Killer")?.GetValue(d)}', reason '{t.GetProperty("DeathReason")?.GetValue(d)}'");
-                    }
-                } catch (Exception e) { Log($"export failed: {e.Message}"); }
             });
 
             // the effects with a picture
